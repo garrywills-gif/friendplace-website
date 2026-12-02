@@ -107,6 +107,12 @@ export function FoundingMembersCard() {
     return () => { cancelled = true; clearInterval(interval); };
   }, []);
 
+  const memberTotal = appError || !app ? null : app.total;
+  const milestones = [100, 150, 200, 250, 500, 1000];
+  const reached = memberTotal === null ? undefined : milestones.filter(goal => memberTotal >= goal).pop();
+  const nextMilestone = memberTotal === null ? 100 : (milestones.find(goal => memberTotal < goal) ?? (Math.floor(memberTotal / 1000) + 1) * 1000);
+  const lastMilestone = memberTotal !== null && memberTotal >= 1000 ? Math.floor(memberTotal / 1000) * 1000 : reached;
+  const formatCount = (count: number) => count.toLocaleString('en-AU');
   const latest = app?.latest;
   const latestName = latest
     ? (latest.display_name || [latest.first_name, latest.last_name].filter(Boolean).join(' ') || latest.username || 'Member')
@@ -150,15 +156,25 @@ export function FoundingMembersCard() {
       <div style={{ marginTop: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
           <span style={{ color: '#475569', fontSize: 12, fontWeight: 700 }}>
-            {app && app.total >= 100 ? '🎉 First milestone achieved — 100 members' : 'First milestone · 100 app members'}
+            {`Next milestone — ${formatCount(nextMilestone)} members`}
           </span>
           <span style={{ color: '#0F766E', fontSize: 12, fontWeight: 800 }}>
-            {appError || !app ? '—' : `${Math.min(100, Math.round(app.total))} / 100`}
+            {memberTotal === null ? '—' : `${formatCount(memberTotal)} / ${formatCount(nextMilestone)}`}
           </span>
         </div>
         <div style={{ background: '#E2E8F0', borderRadius: 99, height: 8, marginTop: 7, overflow: 'hidden' }}>
-          <div style={{ background: '#0D9488', height: '100%', borderRadius: 99, width: `${app ? Math.min(100, app.total) : 0}%` }} />
+          <div style={{ background: '#0D9488', height: '100%', borderRadius: 99, width: `${memberTotal === null ? 0 : Math.min(100, memberTotal / nextMilestone * 100)}%` }} />
         </div>
+        {memberTotal !== null && (
+          <div style={{ color: '#64748B', fontSize: 12, marginTop: 7 }}>
+            {formatCount(nextMilestone - memberTotal)} more members to reach our next milestone!
+          </div>
+        )}
+        {lastMilestone !== undefined && (
+          <div style={{ color: '#0F766E', fontSize: 12, fontWeight: 700, marginTop: 5 }}>
+            🎉 {lastMilestone === 100 ? 'First milestone achieved' : 'Milestone achieved'} — {formatCount(lastMilestone)} members
+          </div>
+        )}
       </div>
 
       <div style={latestRow}>
