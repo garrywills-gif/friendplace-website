@@ -132,7 +132,9 @@ export default function SystemHealthPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  const overall = health?.overall ?? 'unknown';
+  const backupAge = backup?.last_successful?.created_at ? Date.now() - Date.parse(backup.last_successful.created_at) : NaN;
+  const backupVerified = !backupError && backup?.latest?.status === 'ok' && backup?.key?.dedicated === true && !backup?.alert && !backup?.storage?.warning && Number.isFinite(backupAge) && backupAge >= 0 && backupAge < 36 * 3600000;
+  const overall: ProbeStatus = health?.overall === 'ok' && !backupVerified ? 'degraded' : health?.overall ?? 'unknown';
   const overallColor = STATUS_COLOR[overall];
 
   return (
@@ -203,7 +205,7 @@ export default function SystemHealthPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span style={{ ...dot, background: overallColor.dot, width: 14, height: 14 }} />
                 <div>
-                  <div style={{ fontSize: 20, fontWeight: 600 }}>{OVERALL_HEADLINE[overall]}</div>
+                  <div style={{ fontSize: 20, fontWeight: 600 }}>{health.overall === 'ok' && !backupVerified ? 'System probes operational; member backup needs checking.' : OVERALL_HEADLINE[overall]}</div>
                   <div style={{ fontSize: 13, opacity: 0.75, marginTop: 2 }}>
                     Last checked {relative(health.generated_at)}
                     {health.cached ? ' · served from cache' : ''}
