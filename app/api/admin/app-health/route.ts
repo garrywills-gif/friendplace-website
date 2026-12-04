@@ -62,15 +62,20 @@ export async function POST(req: NextRequest) {
     await check('Member Profiles','/users/'+id,v=>obj(v)&&typeof v.id==='string','Own profile read; editing not checked.');
     await check('Find Friends','/users?q=Margaret&viewer_id='+id,Array.isArray,'Search response verified; proximity and matching not checked.');
     await check('Private Messaging','/dm/'+id+'/conversations',Array.isArray,'Conversation list read; sending and delivery not checked.');
-    unknown('Coffee Lounge','Not probed: existing table-list API may perform maintenance writes.');
+    try {
+      const t=Date.now();
+      const r=await request('/cms/cafe/tables',auth.slice(7));
+      const ok=r.status===200&&obj(r.data)&&Array.isArray(r.data.rows);
+      results.push({name:'Coffee Lounge',status:ok?'ok':r.status>=500?'degraded':'unknown',note:ok?'Admin table catalogue responding; member lounge and chat not tested.':'Admin catalogue could not be verified.',ms:Date.now()-t});
+    } catch { unknown('Coffee Lounge','Admin catalogue unavailable.'); }
     await check('Community Groups','/groups',Array.isArray,'Group list read; posting not checked.');
     await check('Local Events','/events',Array.isArray,'Event list read; booking not checked.');
-    await check('Share a Moment','/moments?limit=1',Array.isArray,'Feed read; uploads not checked.');
+    await check('Share a Moment','/moments?limit=1',v=>obj(v)&&Array.isArray(v.moments),'Feed read; uploads not checked.');
     await check('Games','/games/dailies',v=>obj(v)&&typeof v.date==='string'&&obj(v.jigsaw),'Daily catalogue read; individual games not played.');
-    await check('Butterfly Points','/butterfly-points/policy',v=>obj(v)&&Object.keys(v).length>0,'Policy response only; awarding and balances not verified.');
+    await check('Butterfly Points','/users/'+id,v=>obj(v)&&typeof v.points==='number'&&Number.isFinite(v.points),'Test account points balance returned; awarding not verified.');
     unknown('Registration','Manual device test required; no accounts created.');
-    unknown('George & Georgia','See System Health for AI service availability; no paid AI call made.');
-    unknown('Push Notifications','See System Health for configuration; no notification sent.');
+    unknown('George & Georgia','See System Health for AI service availability; no additional AI probe made.');
+    unknown('Push Notifications','See System Health for push configuration; delivery requires a device test.');
     return reply({checked_at:new Date().toISOString(),results});
   } finally {running=false;}
 }
