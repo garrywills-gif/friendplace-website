@@ -12,6 +12,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { cmsApi } from '@/lib/cms-api';
+import Link from 'next/link';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { AskGeorgeAboutThis } from '@/components/mcgs/AskGeorgeAboutThis';
 import { mcgsApi, type Probe, type ProbeStatus, type SystemHealth } from '@/lib/mcgs-api';
@@ -95,6 +97,8 @@ const COLLECTION_LABEL: Record<string, string> = {
 // ---------------------------------------------------------------------------
 
 export default function SystemHealthPage() {
+  const [backup, setBackup] = useState<any>(null);
+  const [backupError, setBackupError] = useState(false);
   const [health, setHealth] = useState<SystemHealth | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -104,7 +108,11 @@ export default function SystemHealthPage() {
     try {
       if (fresh) setRefreshing(true); else setLoading(true);
       setError(null);
+      setBackupError(false);
+      setBackup(null);
+      const backupRequest = cmsApi.memberBackups().then(setBackup).catch(() => setBackupError(true));
       const data = await mcgsApi.systemHealth({ fresh });
+      await backupRequest;
       setHealth(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load health data.');
@@ -223,6 +231,7 @@ export default function SystemHealthPage() {
             {/* Probe grid */}
             <section style={grid}>
               {health.probes.map((p) => <ProbeCard key={p.name} probe={p} />)}
+              <BackupHealth data={backup} error={backupError} />
             </section>
 
             {/* Deployment footer */}
@@ -496,3 +505,20 @@ const deployValue: React.CSSProperties = {
 const commitMessage: React.CSSProperties = {
   fontSize: 13, color: '#334155', paddingTop: 12, borderTop: '1px solid #E2E8F0',
 };
+
+function BackupHealth({ data, error }: { data: any; error: boolean }) {
+  const latest = data?.latest;
+  const last = data?.last_successful;
+  const age = last?.created_at ? Date.now() - Date.parse(last.created_at) : NaN;
+  const failed = latest?.status === 'failed';
+  const verified = latest?.status === 'ok' && data?.key?.dedicated === true && !data?.alert && !data?.storage?.warning && Number.isFinite(age) && age >= 0 && age < 36 * 3600000;
+  const status = error || !data ? 'Unknown' : failed ? 'Backup failed' : verified ? 'Verified' : 'Check required';
+  const c = STATUS_COLOR[verified ? 'ok' : failed ? 'unknown' : 'degraded'];
+  return <div style={{ ...probeCard, background: c.cardBg, borderColor: c.cardBorder }}>
+    <div style={probeHead}><span style={{ ...dot, background: c.dot }} /><b>Member Backups</b></div>
+    <div style={{ ...probeStatusPill, color: c.fg, background: '#fff' }}>{status}</div>
+    <div style={probeNote}>Last successful: {fmtDate(last?.created_at)}<br />Latest attempt: {fmtDate(latest?.created_at)}</div>
+    <div style={probeMeta}>{error ? 'Backup status unavailable.' : 'Based on recorded backup history; no backup is triggered here.'}</div>
+    <Link href="/admin/member-backups" style={{ color: '#0F766E', fontSize: 13 }}>View backup history →</Link>
+  </div>;
+}
