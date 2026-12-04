@@ -88,7 +88,7 @@ const COLLECTION_LABEL: Record<string, string> = {
   moments: 'Moments',
   interest_registrations: 'Registrations',
   campaigns: 'Campaigns',
-  support_tickets: 'Support tickets',
+  support_tickets: 'Total Support Tickets',
   signals: 'Signals',
 };
 
