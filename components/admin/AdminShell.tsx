@@ -63,8 +63,6 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/admin/crm/founding-members', label: 'Founding Members', icon: '🌟' },
       { href: '/admin/crm-sync', label: 'CRM Status Sync', icon: '🔄' },
       { href: '/admin/members',              label: 'Members',          icon: '👤' },
-      { href: '/admin/member-backups',       label: 'Members Backup',   icon: '🗄️' },
-      { href: '/admin/server-health',       label: 'Server Health',     icon: '🩺' },
     ],
   },
   {
@@ -94,8 +92,16 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Insights',
     items: [
       { href: '/admin/analytics',        label: 'Analytics',        icon: '📈', soon: true },
-      { href: '/admin/system-health',    label: 'System health',    icon: '🩺' },
       { href: '/admin/audit-log',        label: 'Audit log',        icon: '🧾' },
+    ],
+  },
+  {
+    label: 'The Engine Room',
+    items: [
+      { href: '/admin/member-backups',       label: 'Members Backup',   icon: '🗄️' },
+      { href: '/admin/server-health',       label: 'Server Health',     icon: '🩺' },
+      { href: '/admin/system-health',    label: 'System health',    icon: '🩺' },
+      { href: '/admin/app-health', label: 'App Health', icon: '🦋' },
     ],
   },
   {
