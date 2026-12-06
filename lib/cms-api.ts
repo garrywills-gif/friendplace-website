@@ -1564,6 +1564,9 @@ export const momentCommentsApi = {
 // ============================================================================
 
 export type GroupPostRow = {
+  photo_count?: number;
+  photo_urls?: string[];
+  report_count?: number;
   id: string;
   group_id: string;
   group_name: string;
