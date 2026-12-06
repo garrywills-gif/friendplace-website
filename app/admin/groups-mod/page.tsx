@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminShell, adminStyles as s } from '@/components/admin/AdminShell';
+import GroupPostPhotos from '@/components/admin/GroupPostPhotos';
 import CommentsDrawer from '@/components/admin/CommentsDrawer';
 import {
   groupPostsApi,
@@ -68,8 +69,8 @@ export default function AdminGroupsModPage() {
     const author = row.author_name || 'Someone';
     const commentPart = row.comments_count > 0
       ? `\n\nThis will also remove ${row.comments_count} comment${row.comments_count === 1 ? '' : 's'}`
-      + (row.image ? ` and any attached media.` : `.`)
-      : row.image ? `\n\nAttached media will also be removed.` : '';
+      + ((row.image || row.photo_count) ? ` and any attached media.` : `.`)
+      : (row.image || row.photo_count) ? `\n\nAttached media will also be removed.` : '';
     const confirmMsg =
       `Delete this group post permanently?\n\n` +
       `"${title.slice(0, 100)}${title.length > 100 ? '…' : ''}"\n` +
@@ -251,7 +252,8 @@ function PostRow({
               {row.author_name || 'Someone'}
             </span>
             <Pill tone="slate">👥 {row.group_name || 'Group'}</Pill>
-            {row.image ? <Pill tone="slate">📷 Photo</Pill> : null}
+            {row.photo_count ? <Pill tone="slate">📷 {row.photo_count} photos</Pill> : row.image ? <Pill tone="slate">📷 Photo</Pill> : null}
+            {row.report_count !== undefined && <Pill tone="slate">{row.report_count} reports</Pill>}
             {row.hidden ? <Pill tone="slate">👁️‍🗨️ Hidden</Pill> : null}
           </div>
           <div style={{ fontSize: 12, color: '#64748B', marginTop: 6 }}>
@@ -280,6 +282,7 @@ function PostRow({
               {' '}· {expanded ? 'hide' : 'view'}
             </button>
           </div>
+          <GroupPostPhotos urls={row.photo_urls} count={row.photo_count} />
           {expanded ? (
             <CommentsDrawer
               parentLabel={row.text}
