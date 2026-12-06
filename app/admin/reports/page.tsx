@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import GroupPostPhotos from '@/components/admin/GroupPostPhotos';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { getToken, clearAuth } from '@/lib/cms-auth';
 import { API_BASE } from '@/lib/api-base';
@@ -146,6 +147,7 @@ export default function ModerationPage() {
                       <div style={{ fontSize: 13, background: '#F8FAFC', borderRadius: 10, padding: 10, color: '#334155' }}>
                         {detail.content.title && <b>{detail.content.title}<br /></b>}
                         {detail.content.body || detail.content.text || detail.content.caption || '(no text)'}
+                        {r.target_type === 'group_post' && <GroupPostPhotos key={r.id} urls={detail.content.photo_urls} count={detail.content.photo_count} />}
                         {(detail.content.removed || detail.content.hidden) && <div style={{ color: '#B91C1C', marginTop: 6, fontWeight: 800 }}>Already removed / hidden</div>}
                       </div>
                     ) : <div style={{ fontSize: 12.5, color: '#64748B' }}>{r.target_type === 'user' ? 'This report is about the member themselves.' : 'Content no longer available.'}</div>}
@@ -174,7 +176,7 @@ export default function ModerationPage() {
                       {r.target_user_id && <button style={btn('#7F1D1D', false, busy)} disabled={busy} onClick={() => member(r, 'ban')}>Ban</button>}
                       {r.target_user_id && (detail.target_user?.restricted || detail.target_user?.banned) &&
                         <button style={btn('#0F766E', true, busy)} disabled={busy} onClick={() => member(r, 'restore')}>Restore</button>}
-                      {['notice', 'message', 'dm', 'moment'].includes(r.target_type) && detail.content && !(detail.content.removed || detail.content.hidden) &&
+                      {['notice', 'message', 'dm', 'moment', 'group_post'].includes(r.target_type) && detail.content && !(detail.content.removed || detail.content.hidden) &&
                         <button style={btn('#B91C1C', true, busy)} disabled={busy} onClick={() => removeContent(r)}>Remove content</button>}
                     </div>
                   </>
