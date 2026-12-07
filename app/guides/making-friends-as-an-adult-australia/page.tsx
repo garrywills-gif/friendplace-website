@@ -20,7 +20,11 @@ function Article({ title, intro }: { title: string; intro: string }) {
       <h2 style={h2}>Choose something you actually enjoy</h2><p>Shared interests remove much of the pressure from meeting someone new. Instead of wondering what to talk about, you already have something in common. Gardening, books, cooking, pets, cars, crafts, bushwalking and community events can all create natural reasons to start talking.</p>
       <h2 style={h2}>Make the small move</h2><p>Often both people are waiting for the other person to take the next step. Try something simple: suggest another coffee, ask whether they are coming next week, or say you enjoyed the conversation. Friendship usually grows through small invitations rather than grand gestures.</p>
       <h2 style={h2}>Give it time</h2><p>Not every conversation will become a friendship, and that is completely normal. The aim is not to collect dozens of friends. A few people you enjoy seeing — and who are pleased to see you — can make an enormous difference to how connected life feels.</p>
-      <aside style={callout}><strong style={{ color: '#0A2540' }}>The FriendPlace idea</strong><br/>FriendPlace is being built to make these first steps easier: helping adults discover people, groups, events and everyday community activity nearby, with friendship rather than dating at the centre.</aside>
+      <aside style={callout}>
+        <strong style={{ color: '#0A2540' }}>Start with a hello</strong>
+        <p style={{ margin: '8px 0 16px' }}>FriendPlace is live and free across Australia. Find people who share your interests or drop into the FP Café and start with a hello. It’s for friendship, not dating.</p>
+        <Link href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '10px 18px', borderRadius: 10, fontWeight: 800, textDecoration: 'none' }}>Download FriendPlace</Link>
+      </aside>
       <p><Link href="/guides/meet-new-people-after-moving" style={link}>Next: Meeting people after moving to a new area →</Link></p>
     </div>
   </article>;
