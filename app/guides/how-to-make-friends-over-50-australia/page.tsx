@@ -49,7 +49,11 @@ export default function Guide() {
       <h2 style={h2}>Choose recurring activities</h2><p>A weekly or monthly activity is often better for friendship than a one-off event. Seeing familiar faces removes some of the pressure of starting from scratch every time.</p>
       <h2 style={h2}>Take one small next step</h2><p>If you enjoy talking with someone, suggest another coffee, ask whether they are coming next week, or mention another activity you both might enjoy. Most friendships grow through ordinary little invitations.</p>
       <h2 style={h2}>Look locally</h2><p>Search by suburb, town or council area. Libraries, neighbourhood centres, community clubs, Men’s Sheds, U3A groups, volunteering organisations and local events can all be useful starting points.</p>
-      <aside style={callout}><strong style={{ color: '#0A2540' }}>Friendship, not dating.</strong><br/>FriendPlace is being built for adults who want genuine friendship and local connection — without swiping or dating pressure.</aside>
+      <aside style={callout}>
+        <strong style={{ color: '#0A2540' }}>Friendship, not dating.</strong>
+        <p style={{ margin: '8px 0 16px' }}>FriendPlace is live and free across Australia. Meet people with shared interests or drop into the FP Café for a chat at your own pace. No swiping or dating pressure.</p>
+        <Link href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '10px 18px', borderRadius: 10, fontWeight: 800, textDecoration: 'none' }}>Download FriendPlace</Link>
+      </aside>
       <h2 style={h2}>Frequently asked questions</h2>
       {faq.map(item => <section key={item.q}><h3 style={h3}>{item.q}</h3><p>{item.a}</p></section>)}
       <p><Link href="/guides/how-to-make-friends-after-retirement" style={link}>Next: How to make friends after retirement →</Link></p>
