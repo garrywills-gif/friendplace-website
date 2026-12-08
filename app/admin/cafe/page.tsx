@@ -299,7 +299,7 @@ function CafeAvatar({ value }: { value?: string }) {
   const [failed, setFailed] = useState(false);
   const isImage = /^https:\/\//i.test(avatar) || /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(avatar);
   // Preset identifiers and arbitrary strings are not visible avatar labels.
-  const emoji = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\uFE0F\u200D])*$/u.test(avatar) && avatar.length <= 24;
+  const emoji = avatar.length <= 24 && /^(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF])(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF]|\uFE0F|\u200D)*$/.test(avatar);
   return (
     <div style={{
       width: 40, height: 40, borderRadius: 999, background: '#F1F5F9',
