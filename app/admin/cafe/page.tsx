@@ -239,11 +239,8 @@ function MessageRow({ row, busy, onDelete, onPreviewImage }: {
       opacity: busy ? 0.6 : 1,
       transition: 'opacity 160ms ease',
     }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '40px 1fr auto', gap: 12, alignItems: 'flex-start' }}>
-        <div style={{
-          width: 40, height: 40, borderRadius: 999, background: '#F1F5F9',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20,
-        }}>{row.user_avatar || '👤'}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '40px minmax(0, 1fr) auto', gap: 12, alignItems: 'flex-start' }}>
+        <CafeAvatar key={row.user_avatar || ''} value={row.user_avatar} />
 
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -252,7 +249,7 @@ function MessageRow({ row, busy, onDelete, onPreviewImage }: {
             <span style={{ fontSize: 12, color: '#64748B' }}>{fmtDate(row.created_at)}</span>
           </div>
           {row.text ? (
-            <p style={{ margin: '6px 0 0', color: '#0A2540', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+            <p style={{ margin: '6px 0 0', color: '#0A2540', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {row.text}
             </p>
           ) : null}
@@ -293,6 +290,27 @@ function MessageRow({ row, busy, onDelete, onPreviewImage }: {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CafeAvatar({ value }: { value?: string }) {
+  const avatar = typeof value === 'string' ? value.trim() : '';
+  const [failed, setFailed] = useState(false);
+  const isImage = /^https:\/\//i.test(avatar) || /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(avatar);
+  // Preset identifiers and arbitrary strings are not visible avatar labels.
+  const emoji = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\uFE0F\u200D])*$/u.test(avatar) && avatar.length <= 24;
+  return (
+    <div style={{
+      width: 40, height: 40, borderRadius: 999, background: '#F1F5F9',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20,
+      overflow: 'hidden', flexShrink: 0,
+    }} aria-label="Member avatar">
+      {isImage && !failed ? (
+        <img src={avatar} alt="" loading="lazy" referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      ) : emoji ? avatar : '👤'}
     </div>
   );
 }
