@@ -47,6 +47,61 @@ const btn = (c: string, outline = true, disabled = false): React.CSSProperties =
 });
 const h4: React.CSSProperties = { fontSize: 12, fontWeight: 900, color: '#0A2540', margin: '14px 0 6px', textTransform: 'uppercase', letterSpacing: 0.4 };
 
+// Only fetch evidence from the authenticated API, never from arbitrary URLs.
+function EvidencePhoto({ path, reportId }: { path: string; reportId: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    setUrl(null); setError(false);
+    const prefix = '/api/cms/moderation/reports/' + encodeURIComponent(reportId) + '/';
+    const suffix = path.startsWith(prefix) ? path.slice(prefix.length) : '';
+    const token = getToken();
+    if (!token || !/^(evidence|content-photo)\/[0-9]+$/.test(suffix)) { setError(true); return; }
+    void (async () => {
+      try {
+        const res = await fetch(API_BASE + path, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', redirect: 'error', signal: controller.signal });
+        if (!res.ok || !/^image\/jpeg(?:;|$)/i.test(res.headers.get('content-type') || '')) throw new Error('Evidence unavailable');
+        const blob = await res.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob); setUrl(objectUrl);
+      } catch { if (!controller.signal.aborted) setError(true); }
+    })();
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [path, reportId]);
+  return error ? <span>Evidence unavailable or restricted.</span> : url ?
+    <a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt="Reported evidence" style={{ maxWidth: '100%', maxHeight: 320, borderRadius: 8 }} /></a> : <span>Loading evidence…</span>;
+}
+
+function PrivateEvidence({ detail, reportId }: { detail: any; reportId: string }) {
+  const [log, setLog] = useState<any[] | null>(null);
+  const [error, setError] = useState(false);
+  const report = detail.report || {};
+  if (report.evidence_restricted || detail.evidence_restricted) return <div>Evidence restricted to authorised moderators.</div>;
+  const screenshots = Array.isArray(report.evidence_urls) ? report.evidence_urls : [];
+  const snapshot = detail.content;
+  const messages = Array.isArray(snapshot?.messages) ? snapshot.messages : [];
+  return <div>
+    {screenshots.map((path: string, i: number) => <EvidencePhoto key={i} path={path} reportId={reportId} />)}
+    {messages.map((m: any, i: number) => <div key={i} style={{ ...card, background: '#F8FAFC' }}>
+      <b>{m.role === 'reported' ? 'Reported message' : 'Selected context'}</b>
+      <div>{m.sender_name || 'Member'} → {m.recipient_name || 'Member'} · {fmt(m.sent_at)}</div>
+      <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.text}</div>
+      {(Array.isArray(m.evidence_photo_urls) ? m.evidence_photo_urls : []).map((path: string, j: number) => <EvidencePhoto key={j} path={path} reportId={reportId} />)}
+    </div>)}
+    {snapshot?.purge_at && <div>Evidence scheduled for deletion: {fmt(snapshot.purge_at)}</div>}
+    {(screenshots.length > 0 || messages.length > 0) && <button style={btn('#334155')} onClick={async () => {
+      if (log) { setLog(null); return; }
+      setError(false);
+      try { const data = await call('GET', '/moderation/reports/' + encodeURIComponent(reportId) + '/evidence-access-log'); setLog(Array.isArray(data.items) ? data.items : []); }
+      catch { setError(true); }
+    }}>{log ? 'Hide access history' : 'View evidence access history'}</button>}
+    {error && <div>Access history unavailable.</div>}
+    {log && (log.length ? log.map((x, i) => <div key={i}>{fmt(x.at)} · {x.admin_email} · {x.item}</div>) : <div>No access records.</div>)}
+  </div>;
+}
+
 export default function ModerationPage() {
   const [tab, setTab] = useState('new');
   const [rows, setRows] = useState<any[] | null>(null);
@@ -56,6 +111,8 @@ export default function ModerationPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [legacy, setLegacy] = useState<any[] | null>(null);
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('report'); if (id) setLinkedId(id); }, []);
 
   const load = useCallback(async () => {
     try { const d = await call('GET', `/moderation/reports?status=${tab}`); setRows(d.reports); setCounts(d.counts || {}); }
@@ -68,6 +125,17 @@ export default function ModerationPage() {
     setOpen(id); setDetail(null);
     try { setDetail(await call('GET', `/moderation/reports/${id}`)); } catch (e: any) { setMsg(e.message); }
   };
+
+  useEffect(() => {
+    if (!linkedId) return;
+    let active = true;
+    setOpen(linkedId); setDetail(null);
+    void call('GET', '/moderation/reports/' + encodeURIComponent(linkedId)).then(d => {
+      if (!active) return;
+      setDetail(d);
+    }).catch(() => { if (active) setMsg('Linked report unavailable.'); });
+    return () => { active = false; };
+  }, [linkedId]);
 
   const act = async (label: string, fn: () => Promise<any>) => {
     setBusy(true); setMsg(null);
@@ -115,7 +183,7 @@ export default function ModerationPage() {
     <AdminShell title="Moderation">
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         {TABS.map((t) => (
-          <button key={t.key} data-testid={`mod-tab-${t.key}`} onClick={() => { setTab(t.key); setOpen(null); }}
+          <button key={t.key} data-testid={`mod-tab-${t.key}`} onClick={() => { setTab(t.key); setOpen(null); setDetail(null); setLinkedId(null); }}
             style={{ ...btn(t.key === 'urgent' ? '#B91C1C' : '#0F766E', tab !== t.key), minWidth: 96 }}>
             {t.key === 'urgent' ? '🚨 ' : ''}{t.label} ({counts[t.key] ?? '…'})
           </button>
@@ -123,12 +191,12 @@ export default function ModerationPage() {
       </div>
       {msg && <div style={{ ...card, color: msg.startsWith('✓') ? '#166534' : '#B91C1C', fontWeight: 700 }}>{msg}</div>}
 
-      {!rows ? <div style={card}>Loading…</div> : rows.length === 0 ? <div style={card}>No reports here.</div> : rows.map((r) => {
+      {!(linkedId ? detail : rows) ? <div style={card}>Loading…</div> : (linkedId ? !detail?.report : rows?.length === 0) ? <div style={card}>No reports here.</div> : (linkedId ? [detail.report] : rows || []).map((r) => {
         const b = BADGE[r.bucket] || BADGE.new;
         const unresolved = r.bucket === 'new' || r.bucket === 'reviewing';
         return (
           <div key={r.id} style={{ ...card, borderLeft: `5px solid ${r.is_urgent ? '#DC2626' : unresolved ? '#2563EB' : '#CBD5E1'}` }} data-testid={`mod-row-${r.id}`}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', cursor: 'pointer' }} onClick={() => void openReport(r.id)}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', cursor: 'pointer' }} onClick={() => { if (linkedId) { setLinkedId(null); setOpen(null); setDetail(null); } else void openReport(r.id); }}>
               {r.is_urgent && <span style={{ fontSize: 11, fontWeight: 900, color: '#fff', background: '#DC2626', borderRadius: 6, padding: '2px 6px' }}>URGENT</span>}
               <span style={{ fontSize: 11, fontWeight: 900, borderRadius: 999, padding: '2px 8px', background: b.bg, color: b.fg, textTransform: 'capitalize' }}>{r.bucket}</span>
               <span style={{ fontWeight: 900, color: '#0F172A' }}>{r.reason || 'Report'}</span>
@@ -140,10 +208,13 @@ export default function ModerationPage() {
                 {!detail ? 'Loading…' : (
                   <>
                     <div style={h4}>Evidence</div>
-                    <div style={{ fontSize: 13, color: '#334155', whiteSpace: 'pre-wrap' }}>{r.notes || '(no notes from the reporter)'}</div>
-                    {r.related_text && <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 4 }}>Snapshot: “{r.related_text}”</div>}
+                    <div style={{ fontSize: 13, color: '#334155', whiteSpace: 'pre-wrap' }}>{detail.report?.notes || r.notes || '(no notes from the reporter)'}</div>
+                    {(detail.report?.location || r.location) && <div>Location: {detail.report?.location || r.location}</div>}
+                    {(detail.report?.details_missing || r.details_missing) && <div style={{ color: '#92400E' }}>Older report — details missing.</div>}
+                    <PrivateEvidence key={r.id} detail={detail} reportId={r.id} />
+                    {!['message', 'dm', 'dm_photo'].includes(r.target_type) && r.related_text && <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 4 }}>Snapshot: “{r.related_text}”</div>}
                     <div style={h4}>Reported content</div>
-                    {detail.content ? (
+                    {['message', 'dm', 'dm_photo'].includes(r.target_type) ? <div style={{ fontSize: 12.5 }}>Private evidence, when available, is shown above.</div> : detail.content ? (
                       <div style={{ fontSize: 13, background: '#F8FAFC', borderRadius: 10, padding: 10, color: '#334155' }}>
                         {detail.content.title && <b>{detail.content.title}<br /></b>}
                         {detail.content.body || detail.content.text || detail.content.caption || '(no text)'}
@@ -156,15 +227,16 @@ export default function ModerationPage() {
                       Reported member: {r.target_user_id ? <Link href={`/admin/members/${r.target_user_id}`}>{who(detail.target_user)}</Link> : '—'}
                       {detail.target_user?.banned ? ' · BANNED' : detail.target_user?.restricted ? ' · restricted' : ''}
                       <br />Reporter: {r.reporter_id ? <Link href={`/admin/members/${r.reporter_id}`}>{who(detail.reporter)}</Link> : '—'}
+                      {typeof detail.reporter?.email === 'string' && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(detail.reporter.email) && <div><a style={btn('#0F766E')} href={'mailto:' + encodeURIComponent(detail.reporter.email) + '?subject=' + encodeURIComponent('Following up on your FriendPlace report')}>Contact reporter</a></div>}
                       {r.priority === 'high' ? ' · Founding Member / admin (priority)' : ''}
                     </div>
-                    <div style={h4}>Other reports about this member ({detail.target_history.length})</div>
-                    {detail.target_history.slice(0, 8).map((h: any) => <div key={h.id} style={{ fontSize: 12.5, color: '#475569' }}>{fmt(h.created_at)} — {h.reason} ({h.status})</div>)}
-                    <div style={h4}>Reports filed by this reporter ({detail.reporter_history.length})</div>
-                    {detail.reporter_history.slice(0, 5).map((h: any) => <div key={h.id} style={{ fontSize: 12.5, color: '#475569' }}>{fmt(h.created_at)} — {h.reason} ({h.status})</div>)}
+                    <div style={h4}>Other reports about this member ({(detail.target_history || []).length})</div>
+                    {(detail.target_history || []).slice(0, 8).map((h: any) => <div key={h.id} style={{ fontSize: 12.5, color: '#475569' }}>{fmt(h.created_at)} — {h.reason} ({h.status})</div>)}
+                    <div style={h4}>Reports filed by this reporter ({(detail.reporter_history || []).length})</div>
+                    {(detail.reporter_history || []).slice(0, 5).map((h: any) => <div key={h.id} style={{ fontSize: 12.5, color: '#475569' }}>{fmt(h.created_at)} — {h.reason} ({h.status})</div>)}
                     <div style={h4}>Moderation history</div>
-                    {detail.moderation_log.length === 0 ? <div style={{ fontSize: 12.5, color: '#64748B' }}>None.</div> :
-                      detail.moderation_log.slice(0, 8).map((h: any) => <div key={h.id} style={{ fontSize: 12.5, color: '#475569' }}>{fmt(h.created_at)} — {h.action}{h.reason ? `: ${h.reason}` : ''}</div>)}
+                    {(detail.moderation_log || []).length === 0 ? <div style={{ fontSize: 12.5, color: '#64748B' }}>None.</div> :
+                      (detail.moderation_log || []).slice(0, 8).map((h: any) => <div key={h.id} style={{ fontSize: 12.5, color: '#475569' }}>{fmt(h.created_at)} — {h.action}{h.reason ? `: ${h.reason}` : ''}</div>)}
                     {r.target_user_id && <div style={{ marginTop: 6 }}><Link href={`/admin/members/${r.target_user_id}`} style={{ fontSize: 12.5, fontWeight: 800 }}>Open full member profile & Ask George →</Link></div>}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
                       {r.bucket === 'new' && <button style={btn('#92400E', true, busy)} disabled={busy} onClick={() => setStatus(r, 'reviewing')}>Mark reviewing</button>}
