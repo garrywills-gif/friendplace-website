@@ -1,0 +1,69 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+type Release = { name?: string; state?: string; buildNumbers: number[] };
+
+const statuses: Record<string, string> = {
+  DRAFT: 'Draft',
+  NOT_SENT_FOR_REVIEW: 'Ready to send for review',
+  IN_REVIEW: 'In review',
+  APPROVED_NOT_PUBLISHED: 'Approved, awaiting publication',
+  NOT_APPROVED: 'Rejected',
+  PUBLISHED: 'Published',
+};
+
+export default function ReleaseCentre() {
+  const [releases, setReleases] = useState<Release[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  async function refresh(signal?: AbortSignal) {
+    setState('loading');
+    try {
+      const response = await fetch('/api/release-centre/google-play-check', { signal });
+      if (!response.ok) throw new Error('Google Play unavailable');
+      const data = await response.json();
+      setReleases(data.releases);
+      setState('ready');
+    } catch {
+      if (!signal?.aborted) setState('error');
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refresh(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <main style={{ maxWidth: 920, margin: '48px auto', padding: '0 24px', color: '#0A2540' }}>
+      <p style={{ color: '#475569' }}>Engine Room / FriendPlace</p>
+      <h1>App Release Centre</h1>
+      <section style={{ border: '1px solid #CBD5E1', borderRadius: 12, padding: 20, margin: '24px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <h2>Google Play</h2>
+          <button type="button" onClick={() => void refresh()} disabled={state === 'loading'}>Refresh</button>
+        </div>
+        <p>Production track · Read-only</p>
+        {state === 'loading' && <p role="status">Checking Google Play…</p>}
+        {state === 'error' && <p role="alert">Couldn’t read Google Play releases. Try refreshing.</p>}
+        {state === 'ready' && (releases.length ? (
+          <ul style={{ listStyle: 'none', padding: 0 }}>
+            {releases.map((release, index) => (
+              <li key={index} style={{ borderTop: '1px solid #E2E8F0', padding: '12px 0' }}>
+                <strong>{release.name || 'Unnamed release'}</strong>
+                <div>{statuses[release.state?.replace('RELEASE_LIFECYCLE_STATE_', '') ?? ''] ?? 'Status unavailable'}</div>
+                <div>{release.buildNumbers.length ? `Build ${release.buildNumbers.join(', ')}` : 'Build number unavailable'}</div>
+              </li>
+            ))}
+          </ul>
+        ) : <p>Google Play returned no releases for this track.</p>)}
+      </section>
+      <section style={{ border: '1px solid #CBD5E1', borderRadius: 12, padding: 20 }}>
+        <h2>Apple App Store</h2>
+        <p>Connection pending</p>
+      </section>
+    </main>
+  );
+}
