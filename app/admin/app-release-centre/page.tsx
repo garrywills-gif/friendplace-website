@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AdminShell } from '@/components/admin/AdminShell';
+import { getToken } from '@/lib/cms-auth';
 
 type Release = { name?: string; state?: string; buildNumbers: number[] };
 
@@ -14,13 +16,25 @@ const statuses: Record<string, string> = {
 };
 
 export default function ReleaseCentre() {
+  return process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' ? <ReleasePanels /> : (
+    <AdminShell title="App Release Centre">
+      <ReleasePanels />
+    </AdminShell>
+  );
+}
+
+function ReleasePanels() {
   const [releases, setReleases] = useState<Release[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   async function refresh(signal?: AbortSignal) {
     setState('loading');
     try {
-      const response = await fetch('/api/release-centre/google-play-check', { signal });
+      const token = getToken();
+      const response = await fetch('/api/release-centre/google-play-check', {
+        signal,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (!response.ok) throw new Error('Google Play unavailable');
       const data = await response.json();
       setReleases(data.releases);
