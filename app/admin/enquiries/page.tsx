@@ -286,7 +286,10 @@ function EnquiryRowCard({
   onRestore: () => void;
   onDelete: () => void;
 }) {
-  const kindColor = {
+  // Story intake uses the existing contact workflow. This marker only controls the badge.
+  const isStorySubmission = r.kind === 'contact' &&
+    /^FriendPlace story submission\r?\nPublic credit: /.test(r.message ?? '');
+  const kindColor = isStorySubmission ? { bg: '#FCE7F3', fg: '#9D174D' } : {
     contact: { bg: '#EFF6FF', fg: '#1D4ED8' },
     interest: { bg: '#F0FDFA', fg: '#0F766E' },
     support: { bg: '#FEF3C7', fg: '#92400E' },
@@ -313,7 +316,7 @@ function EnquiryRowCard({
           padding: '3px 10px', borderRadius: 999, background: kindColor.bg,
           color: kindColor.fg, fontSize: 11, fontWeight: 800, letterSpacing: '0.03em',
           textTransform: 'uppercase', whiteSpace: 'nowrap',
-        }}>{r.kind_label}</span>
+        }}>{isStorySubmission ? 'Story submission' : r.kind_label}</span>
 
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#0A2540' }}>
