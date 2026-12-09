@@ -16,14 +16,14 @@ const statuses: Record<string, string> = {
 };
 
 export default function ReleaseCentre() {
-  return process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' ? <ReleasePanels /> : (
+  return process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview' ? <ReleasePanels showTitle /> : (
     <AdminShell title="App Release Centre">
       <ReleasePanels />
     </AdminShell>
   );
 }
 
-function ReleasePanels() {
+function ReleasePanels({ showTitle = false }: { showTitle?: boolean }) {
   const [releases, setReleases] = useState<Release[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -51,12 +51,12 @@ function ReleasePanels() {
   }, []);
 
   return (
-    <main style={{ maxWidth: 920, margin: '48px auto', padding: '0 24px', color: '#0A2540' }}>
+    <main style={{ maxWidth: 920, margin: '24px auto', padding: '0 24px', color: '#0A2540' }}>
       <p style={{ color: '#475569' }}>Engine Room / FriendPlace</p>
-      <h1>App Release Centre</h1>
+      {showTitle && <h1 style={{ fontSize: 28, lineHeight: 1.25, fontWeight: 700, margin: '6px 0 0' }}>App Release Centre</h1>}
       <section style={{ border: '1px solid #CBD5E1', borderRadius: 12, padding: 20, margin: '24px 0' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <h2>Google Play</h2>
+          <h2 style={{ fontSize: 22, lineHeight: 1.3, fontWeight: 650, margin: 0 }}>Google Play</h2>
           <button type="button" onClick={() => void refresh()} disabled={state === 'loading'}>Refresh</button>
         </div>
         <p>Production track · Read-only</p>
@@ -75,7 +75,7 @@ function ReleasePanels() {
         ) : <p>Google Play returned no releases for this track.</p>)}
       </section>
       <section style={{ border: '1px solid #CBD5E1', borderRadius: 12, padding: 20 }}>
-        <h2>Apple App Store</h2>
+        <h2 style={{ fontSize: 22, lineHeight: 1.3, fontWeight: 650, margin: 0 }}>Apple App Store</h2>
         <p>Check FriendPlace’s iOS releases and review status in App Store Connect.</p>
         <a
           href="https://appstoreconnect.apple.com/apps/6796969555/distribution"
