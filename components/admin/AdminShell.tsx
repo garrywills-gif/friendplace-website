@@ -98,6 +98,9 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'The Engine Room',
     items: [
+      ...(process.env.NEXT_PUBLIC_VERCEL_ENV === 'preview'
+        ? [{ href: '/admin/app-release-centre', label: 'App Release Centre', icon: '📱' }]
+        : []),
       { href: '/admin/member-backups',       label: 'Members Backup',   icon: '🗄️' },
       { href: '/admin/server-health',       label: 'Server Health',     icon: '🩺' },
       { href: '/admin/system-health',    label: 'System health',    icon: '🩺' },
