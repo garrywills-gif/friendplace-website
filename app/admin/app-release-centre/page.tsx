@@ -62,7 +62,15 @@ export default function ReleaseCentre() {
       </section>
       <section style={{ border: '1px solid #CBD5E1', borderRadius: 12, padding: 20 }}>
         <h2>Apple App Store</h2>
-        <p>Connection pending</p>
+        <p>Check FriendPlace’s iOS releases and review status in App Store Connect.</p>
+        <a
+          href="https://appstoreconnect.apple.com/apps/6796969555/distribution"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ display: 'inline-block', marginTop: 8, padding: '8px 14px', borderRadius: 8, background: '#0A2540', color: '#fff', textDecoration: 'none' }}
+        >
+          Open App Store Connect
+        </a>
       </section>
     </main>
   );
