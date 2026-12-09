@@ -1,3 +1,4 @@
+import ShareFriendPlaceStory from '@/components/ShareFriendPlaceStory';
 import { StoryCard } from '@/components/admin/StoryCard';
 import type { SuccessStory } from '@/lib/cms-api';
 import { GeorgeButterflyMark } from '@/components/george/GeorgeButterflyMark';
@@ -48,6 +49,7 @@ export default async function SuccessStoriesPage() {
           These are the stories of the people who found their community through FriendPlace.
           Every story starts with someone choosing to reach out.
         </p>
+        <a href="#share-your-story" className="btn btn-primary" style={{ marginTop: 20 }}>Share your story</a>
       </div>
 
       {stories.length === 0 ? (
@@ -73,6 +75,7 @@ export default async function SuccessStoriesPage() {
           ))}
         </div>
       )}
+      <ShareFriendPlaceStory />
     </main>
   );
 }
