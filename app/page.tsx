@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { site } from '@/lib/brand';
 import { cms } from '@/lib/api';
+import { StoryCard } from '@/components/admin/StoryCard';
+import type { SuccessStory } from '@/lib/cms-api';
 import { brandAssets } from '@/lib/brand-assets';
 import BrandMasthead from '@/components/BrandMasthead';
 import { LaunchCountdownRibbon, type LaunchStatus } from '@/components/site/LaunchCountdownRibbon';
@@ -70,7 +72,7 @@ export default async function HomePage() {
   const founderMembers = founders?.members || [];
   const founderCount = Number.isInteger(founders?.count) && founders.count >= 0 ? founders.count : null;
   const founderCap = founders?.cap || 250;
-  const storiesList = stories?.stories || [];
+  const storiesList = (stories?.stories || []) as Array<NonNullable<typeof stories>['stories'][number] | SuccessStory>;
 
   return (
     <>
@@ -627,7 +629,9 @@ export default async function HomePage() {
               gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
               gap: 24,
             }}>
-              {storiesList.map((s, i) => (
+              {storiesList.map((s, i) => 'author_name' in s ? (
+                <StoryCard key={s.id} story={s} variant="compact" />
+              ) : (
                 <blockquote key={i} style={{
                   background: '#FFFFFF', padding: 32, borderRadius: 20,
                   border: '1px solid #E2E8F0',
@@ -641,7 +645,7 @@ export default async function HomePage() {
                       background: '#14B8A6', color: '#FFFFFF',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       fontSize: 18, fontWeight: 900,
-                    }}>{s.avatar || s.name.charAt(0)}</div>
+                    }}>{s.avatar || s.name?.charAt(0) || '?'}</div>
                     <div>
                       <div style={{ fontWeight: 800, color: '#0A2540' }}>{s.name}</div>
                       <div style={{ fontSize: 13, color: '#94A3B8' }}>{s.title}</div>
