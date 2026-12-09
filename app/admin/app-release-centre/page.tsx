@@ -25,6 +25,7 @@ export default function ReleaseCentre() {
 
 function ReleasePanels({ showTitle = false }: { showTitle?: boolean }) {
   const [releases, setReleases] = useState<Release[]>([]);
+  const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   async function refresh(signal?: AbortSignal) {
@@ -38,6 +39,7 @@ function ReleasePanels({ showTitle = false }: { showTitle?: boolean }) {
       if (!response.ok) throw new Error('Google Play unavailable');
       const data = await response.json();
       setReleases(data.releases);
+      setLastChecked(new Date());
       setState('ready');
     } catch {
       if (!signal?.aborted) setState('error');
@@ -60,6 +62,14 @@ function ReleasePanels({ showTitle = false }: { showTitle?: boolean }) {
           <button type="button" onClick={() => void refresh()} disabled={state === 'loading'}>Refresh</button>
         </div>
         <p>Production track · Read-only</p>
+        {lastChecked && (
+          <p style={{ color: '#475569', fontSize: 14 }}>
+            Last checked {lastChecked.toLocaleString('en-AU', {
+              day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+              timeZone: 'Australia/Sydney', timeZoneName: 'short',
+            })}
+          </p>
+        )}
         {state === 'loading' && <p role="status">Checking Google Play…</p>}
         {state === 'error' && <p role="alert">Couldn’t read Google Play releases. Try refreshing.</p>}
         {state === 'ready' && (releases.length ? (
