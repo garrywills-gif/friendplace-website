@@ -67,11 +67,13 @@ export default async function SuccessStoriesPage() {
       ) : (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+          maxWidth: stories.length === 1 ? 720 : 900,
+          margin: '0 auto',
           gap: 24,
         }}>
           {stories.map(story => (
-            <StoryCard key={story.id} story={story} variant="full" />
+            <StoryCard key={story.id} story={story} variant="compact" />
           ))}
         </div>
       )}
