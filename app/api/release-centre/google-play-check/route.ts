@@ -7,8 +7,8 @@ const provider = 'iam.googleapis.com/projects/967105994251/locations/global/work
 const account = 'friendplace-release-reader@project-65a27dfb-9456-4800-895.iam.gserviceaccount.com';
 const playScope = 'https://www.googleapis.com/auth/androidpublisher';
 
-function result(stage: string, upstreamStatus?: number) {
-  return Response.json({ stage, upstreamStatus }, {
+function result(stage: string, upstreamStatus?: number, releases?: unknown[]) {
+  return Response.json({ stage, upstreamStatus, releases }, {
     status: stage === 'connected' ? 200 : 502,
     headers: { 'Cache-Control': 'private, no-store' },
   });
@@ -59,7 +59,16 @@ export async function GET(request: Request) {
     if (!payload || typeof payload !== 'object' || (payload.releases !== undefined && !Array.isArray(payload.releases))) {
       return result(stage);
     }
-    return result('connected', releases.status);
+    const summaries = (payload.releases ?? []).map((release: {
+      releaseName?: string;
+      releaseLifecycleState?: string;
+      activeArtifacts?: { versionCode?: number }[];
+    }) => ({
+      name: release.releaseName,
+      state: release.releaseLifecycleState,
+      buildNumbers: (release.activeArtifacts ?? []).map(artifact => artifact.versionCode).filter(Number.isSafeInteger),
+    }));
+    return result('connected', releases.status, summaries);
   } catch {
     return result(stage);
   }
