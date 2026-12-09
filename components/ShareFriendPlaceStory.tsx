@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
-import { submitContact } from '@/lib/api';
 
 const permission = 'I give FriendPlace permission to publish my story on the public FriendPlace website using my chosen display name.';
 const fieldStyle = {
@@ -29,12 +28,10 @@ export default function ShareFriendPlaceStory() {
     inFlight.current = true;
     setState('sending');
     try {
-      const name = firstName || 'Anonymous';
-      const result = await submitContact({
-        name,
-        email,
-        reason: 'general',
-        message: ['FriendPlace story submission', `Public credit: ${name}`, `Permission given: ${permission}`, '', story].join('\n'),
+      const result = await fetch('/api/share-friendplace-story', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ story, email, firstName, credit, permission: true }),
       });
       setState(result.ok ? 'sent' : 'error');
     } catch {
