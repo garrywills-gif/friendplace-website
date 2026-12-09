@@ -10,10 +10,11 @@
  * lost — every submission is here.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { type Enquiry } from '@/lib/cms-api';
+import { cmsApi, type Enquiry } from '@/lib/cms-api';
 import { API_BASE } from '@/lib/api-base';
 import { clearAuth, getToken } from '@/lib/cms-auth';
 import { fetchWithRetry } from '@/lib/fetch-retry';
@@ -287,8 +288,51 @@ function EnquiryRowCard({
   onDelete: () => void;
 }) {
   // Story intake uses the existing contact workflow. This marker only controls the badge.
+  const draftRouter = useRouter();
+  const draftInFlight = useRef(false);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  const submission = r.kind === 'contact' ? (r.message ?? '').match(
+    /^FriendPlace story submission\r?\nPublic credit: ([^\r\n]+)\r?\nPermission given: I give FriendPlace permission to publish my story on the public FriendPlace website using my chosen display name\.\r?\n\r?\n([\s\S]+)$/,
+  ) : null;
   const isStorySubmission = r.kind === 'contact' &&
     /^FriendPlace story submission\r?\nPublic credit: /.test(r.message ?? '');
+
+  async function createStoryDraft() {
+    if (!submission || !r.id || draftInFlight.current) return;
+    const author = submission[1].trim();
+    const body = submission[2].trim();
+    if (!author || !body) return;
+    const key = `fp-story-draft:${r.id}`;
+
+    draftInFlight.current = true;
+    setDraftBusy(true);
+    setDraftError('');
+    try {
+      let draftId: string | null = null;
+      try { draftId = sessionStorage.getItem(key); } catch { /* Storage may be disabled. */ }
+      if (draftId) {
+        draftRouter.push(`/admin/success-stories/${encodeURIComponent(draftId)}`);
+        return;
+      }
+
+      const escaped = body.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      const draft = await cmsApi.createStory({
+        title: 'FriendPlace story',
+        author_name: author,
+        body_html: '<p>' + escaped.replace(/\r?\n/g, '<br>') + '</p>',
+        status: 'draft',
+      });
+      if (!draft.id || draft.status !== 'draft') throw new Error('Unexpected story response');
+      try { sessionStorage.setItem(key, draft.id); } catch { /* Storage may be disabled. */ }
+      draftRouter.push(`/admin/success-stories/${encodeURIComponent(draft.id)}`);
+    } catch {
+      setDraftError('Couldn’t open the draft. Check Success Stories before trying again.');
+    } finally {
+      draftInFlight.current = false;
+      setDraftBusy(false);
+    }
+  }
   const kindColor = isStorySubmission ? { bg: '#FCE7F3', fg: '#9D174D' } : {
     contact: { bg: '#EFF6FF', fg: '#1D4ED8' },
     interest: { bg: '#F0FDFA', fg: '#0F766E' },
@@ -350,7 +394,13 @@ function EnquiryRowCard({
         </div>
       </div>
 
+      {draftError && <p role="alert" style={{ color: '#991B1B', fontSize: 13 }}>{draftError}</p>}
       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 12, flexWrap: 'wrap' }}>
+        {!archived && r.id && submission && (
+          <button type="button" onClick={() => void createStoryDraft()} style={markRepliedButton} disabled={draftBusy}>
+            {draftBusy ? 'Opening draft…' : 'Create story draft'}
+          </button>
+        )}
         {!archived && r.email && (
           <Link
             href={`/admin/enquiries/reply?email=${encodeURIComponent(r.email)}&name=${encodeURIComponent(r.name || '')}&subject=${encodeURIComponent(r.subject ? `Re: ${r.subject}` : '')}&message=${encodeURIComponent(r.message || '')}&in_reply_to=${encodeURIComponent(r.id || '')}&kind=${encodeURIComponent(r.kind)}`}
