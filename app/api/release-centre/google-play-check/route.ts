@@ -2,6 +2,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { getVercelOidcToken } from '@vercel/oidc';
+import { API_BASE } from '@/lib/api-base';
 
 const provider = 'iam.googleapis.com/projects/967105994251/locations/global/workloadIdentityPools/friendplace-release-preview/providers/vercel-preview';
 const account = 'friendplace-release-reader@project-65a27dfb-9456-4800-895.iam.gserviceaccount.com';
@@ -15,8 +16,38 @@ function result(stage: string, upstreamStatus?: number, releases?: unknown[]) {
 }
 
 export async function GET(request: Request) {
-  if (process.env.VERCEL_ENV !== 'preview' || request.headers.get('host') !== process.env.VERCEL_URL) {
+  const environment = process.env.VERCEL_ENV;
+  const protectedPreview = environment === 'preview' &&
+    Boolean(process.env.VERCEL_URL) && request.headers.get('host') === process.env.VERCEL_URL;
+  if (!protectedPreview && environment !== 'production') {
     return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  if (environment === 'production') {
+    const headers = { 'Cache-Control': 'private, no-store' };
+    const authorization = request.headers.get('authorization');
+    if (!authorization?.startsWith('Bearer ')) {
+      return Response.json({ stage: 'admin-sign-in-required' }, { status: 401, headers });
+    }
+
+    try {
+      const session = await fetch(`${API_BASE}/api/cms/auth/me`, {
+        headers: { Authorization: authorization },
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+      });
+      if (session.status === 401 || session.status === 403) {
+        return Response.json({ stage: 'admin-sign-in-required' }, { status: session.status, headers });
+      }
+      if (!session.ok) return result('admin-verification-unavailable');
+      const admin = await session.json();
+      if (typeof admin?.id !== 'string' || !admin.id || typeof admin.email !== 'string' || !admin.email) {
+        return result('admin-verification-unavailable');
+      }
+    } catch {
+      return result('admin-verification-unavailable');
+    }
   }
 
   let stage = 'vercel-identity';
