@@ -6,6 +6,11 @@ import { getToken } from '@/lib/cms-auth';
 
 type Release = { name?: string; state?: string; buildNumbers: number[] };
 
+// Dates confirmed from the FriendPlace release and review screens (Sydney time).
+const confirmedDates: Partial<Record<number, { submitted?: string; published?: string }>> = {
+  1093: { submitted: '9 Dec 2026', published: '10 Dec 2026' },
+};
+
 const statuses: Record<string, string> = {
   DRAFT: 'Draft',
   NOT_SENT_FOR_REVIEW: 'Ready to send for review',
@@ -78,6 +83,18 @@ function ReleasePanels({ showTitle = false }: { showTitle?: boolean }) {
               <li key={index} style={{ borderTop: '1px solid #E2E8F0', padding: '12px 0' }}>
                 <strong>{release.name || 'Unnamed release'}</strong>
                 <div>{statuses[release.state?.replace('RELEASE_LIFECYCLE_STATE_', '') ?? ''] ?? 'Status unavailable'}</div>
+                {release.buildNumbers.map(build => {
+                  const dates = confirmedDates[build];
+                  if (!dates) return null;
+                  const published = release.state === 'RELEASE_LIFECYCLE_STATE_PUBLISHED';
+                  return (
+                    <div key={build} style={{ color: '#475569', fontSize: 14 }}>
+                      {dates.submitted && <span>Submitted {dates.submitted}</span>}
+                      {dates.submitted && dates.published && published && ' · '}
+                      {dates.published && published && <span>Published {dates.published}</span>}
+                    </div>
+                  );
+                })}
                 <div>{release.buildNumbers.length ? `Build ${release.buildNumbers.join(', ')}` : 'Build number unavailable'}</div>
               </li>
             ))}
