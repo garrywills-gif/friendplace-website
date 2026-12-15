@@ -264,7 +264,10 @@ function MomentAdminRow({
   onClearReports: () => void;
   onDelete: () => void;
 }) {
-  const previewPhoto = row.photos && row.photos.length > 0 ? row.photos[0] : null;
+  const [photosExpanded, setPhotosExpanded] = useState(false);
+  const photos = row.photos ?? [];
+  const previewPhoto = photos[0];
+  const togglePhotos = () => setPhotosExpanded(open => !open);
   return (
     <div style={{
       background: '#FFFFFF',
@@ -277,8 +280,11 @@ function MomentAdminRow({
       <div style={{ display: 'grid', gridTemplateColumns: previewPhoto ? '88px 1fr auto' : '48px 1fr auto', gap: 14, alignItems: 'flex-start' }}>
         {previewPhoto ? (
            
-          <img src={previewPhoto} alt="Moment"
-            style={{ width: 88, height: 88, borderRadius: 12, objectFit: 'cover', background: '#F1F5F9' }} />
+          <button type="button" onClick={togglePhotos} aria-expanded={photosExpanded}
+            aria-label={photosExpanded ? 'Hide Moment photos' : 'View Moment photos'}
+            style={{ padding: 0, border: 0, borderRadius: 12, background: 'transparent', cursor: 'pointer' }}>
+            <img src={previewPhoto} alt="" style={{ display: 'block', width: 88, height: 88, borderRadius: 12, objectFit: 'cover', background: '#F1F5F9' }} />
+          </button>
         ) : (
           <div style={{
             width: 48, height: 48, borderRadius: 12, background: '#F1F5F9',
@@ -336,8 +342,27 @@ function MomentAdminRow({
             >
               💬 {row.comments_count} comment{row.comments_count === 1 ? '' : 's'} · {commentsExpanded ? 'hide' : 'view'}
             </button>
-            {row.photos.length > 1 ? ` · 🖼 ${row.photos.length} photos` : null}
+            {photos.length > 0 && (
+              <> · <button type="button" className="cms-btn-ghost"
+                style={{ ...s.ghostBtn, padding: '2px 8px', fontSize: 12 }}
+                onClick={togglePhotos} aria-expanded={photosExpanded}>
+                {photosExpanded ? 'Hide' : 'View'} {photos.length} {photos.length === 1 ? 'photo' : 'photos'}
+              </button></>
+            )}
           </div>
+
+          {photosExpanded && photos.length > 0 && (
+            <div aria-label="Moment photos" style={{
+              display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))',
+              gap: 12, marginTop: 12,
+            }}>
+              {photos.map((photo, index) => (
+                <img key={photo + ':' + index} src={photo} alt={`Moment photo ${index + 1} of ${photos.length}`}
+                  loading="lazy" referrerPolicy="no-referrer"
+                  style={{ width: '100%', maxHeight: 440, objectFit: 'contain', borderRadius: 10, background: '#F1F5F9' }} />
+              ))}
+            </div>
+          )}
 
           {commentsExpanded ? (
             <CommentsDrawer
