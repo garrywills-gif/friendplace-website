@@ -72,6 +72,21 @@ export function SignalCard({ case_, onChanged }: SignalCardProps) {
     }
   }
 
+  const [reportLinks, setReportLinks] = useState<string[]>([]);
+  const [reportLinkError, setReportLinkError] = useState(false);
+  const [findingReports, setFindingReports] = useState(false);
+  const complaint = case_.case_key.startsWith('member_complaint:') || case_.category === 'member_complaints' || case_.category === 'member_complaint';
+  async function findReports() {
+    setFindingReports(true); setReportLinkError(false);
+    try {
+      const data = await mcgsApi.getCase(case_.id);
+      const ids = Array.from(new Set(data.signals.filter(s => s.producer === 'member_complaint' && ['report', 'member_report', 'moderation_report'].includes(s.entity_ref?.kind)).map(s => s.entity_ref.id).filter(Boolean)));
+      if (ids.length === 1) window.location.assign('/admin/reports?report=' + encodeURIComponent(ids[0]));
+      else if (ids.length) setReportLinks(ids);
+      else setReportLinkError(true);
+    } catch { setReportLinkError(true); }
+    finally { setFindingReports(false); }
+  }
   const deepLink = case_.case_key.startsWith('event_submission:')
     ? `/admin/event-submissions`
     : case_.case_key.startsWith('support_ticket:')
@@ -131,6 +146,9 @@ export function SignalCard({ case_, onChanged }: SignalCardProps) {
       )}
 
       <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+        {complaint && <button style={btnPrimary} disabled={findingReports} onClick={() => void findReports()}>{findingReports ? 'Finding report…' : 'View Report'}</button>}
+        {reportLinks.map((id, i) => <a key={id} style={btnGhost} href={'/admin/reports?report=' + encodeURIComponent(id)}>Report {i + 1}</a>)}
+        {reportLinkError && <a href="/admin/reports" style={btnGhost}>Exact report link unavailable — open Moderation</a>}
         {deepLink && (
           <a href={deepLink} style={btnPrimary}>Open</a>
         )}
