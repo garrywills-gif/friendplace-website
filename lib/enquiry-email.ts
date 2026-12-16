@@ -13,7 +13,7 @@ export function renderEnquiryEmail(input: {
   const choices: Record<string, [string, string]> = {
     visit: ['Visit FriendPlace', 'https://www.friendplace.com.au/'],
     register: ['Register your interest', 'https://www.friendplace.com.au/register-interest'],
-    get_app: ['Get the app', 'https://www.friendplace.com.au/#get-app'],
+    get_app: ['Get the app', 'https://www.friendplace.com.au/#download'],
     custom: [input.ctaLabel.trim(), input.ctaUrl.trim()],
   };
   const cta = choices[input.ctaChoice];
