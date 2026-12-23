@@ -52,6 +52,12 @@ export default function Guide() {
       <aside style={callout}><strong style={{ color: '#0A2540' }}>One good connection is enough to start.</strong><br/>You do not need a huge new social circle. One person you enjoy seeing can lead to another invitation, another activity and a much wider sense of connection.</aside>
       <h2 style={h2}>Frequently asked questions</h2>
       {faq.map(item => <section key={item.q}><h3 style={h3}>{item.q}</h3><p>{item.a}</p></section>)}
+      <aside style={callout} aria-label="Download FriendPlace">
+        <strong style={{ color: '#0A2540', fontSize: 22 }}>Find your next chapter with FriendPlace</strong>
+        <p style={{ margin: '8px 0 18px' }}>Meet people with shared interests, explore groups or enjoy a chat in the FP Café. FriendPlace is available now and free for individual members.</p>
+        <Link href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '14px 24px', borderRadius: 12, fontWeight: 800, textDecoration: 'none' }}>Download FriendPlace →</Link>
+        <p style={{ margin: '12px 0 0', fontSize: 15 }}>For iPhone, iPad and Android. Friendship, not dating.</p>
+      </aside>
       <p><Link href="/guides/where-can-i-meet-people-near-me" style={link}>Next: Where can I meet people near me? →</Link></p>
     </div>
   </article>;
