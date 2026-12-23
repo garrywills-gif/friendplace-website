@@ -68,7 +68,7 @@ export default function ContactForm() {
           style={inputStyle}
         >
           <option value="general">General enquiry</option>
-          <option value="membership">Joining as a Founding Member</option>
+          <option value="membership">Joining the app / membership</option>
           <option value="support">Support / help</option>
           <option value="press">Press / media</option>
           <option value="partnership">Partnership / sponsorship</option>
