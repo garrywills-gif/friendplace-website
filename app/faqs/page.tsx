@@ -3,17 +3,17 @@ import FAQAccordion from '@/components/FAQAccordion';
 
 export const metadata = {
   title: 'Finding Friends & Making New Friends — FAQs',
-  description: 'How to meet new people, find friends near you and make friends as an adult. Answers about FriendPlace, an upcoming Australian friendship app.',
+  description: 'How to meet new people, find friends near you and make friends as an adult. Answers about FriendPlace, an Australian friendship app available now on iPhone, iPad and Android.',
   alternates: { canonical: '/faqs' },
 };
 
 const FINDING_FRIENDS_FAQS = [
-  { q: 'How do I find friendship groups near me?', a: 'Look for social groups through local libraries, community centres, council activity listings or clubs built around an interest you enjoy. Check where and how often they meet, whether newcomers are welcome and any costs before joining. FriendPlace is coming soon to help adults discover local groups and events, with friends, not dating, at the centre.' },
-  { q: 'Where can I meet new people in my area?', a: 'Try your local library, community centre, walking groups, hobby clubs or volunteering. A regular activity gives you a shared interest and a chance to see familiar faces again. Start with a friendly hello and, if you enjoy chatting, suggest meeting at the next activity. FriendPlace is coming soon to help adults meet new people nearby through conversation, groups and local plans.' },
-  { q: 'How do I make friends near me?', a: 'Start with local activities you enjoy: a walking group, library event, community class, volunteering or a regular coffee catch-up. Seeing the same people again gives conversation a chance to grow. FriendPlace is being built to help adults in Australia discover local people, groups and events. The app is coming soon; you can register your interest on this website.' },
+  { q: 'How do I find friendship groups near me?', a: 'Look for social groups through local libraries, community centres, council activity listings or clubs built around an interest you enjoy. Check where and how often they meet, whether newcomers are welcome and any costs before joining. FriendPlace is available now to help adults discover local groups and events, with friends, not dating, at the centre.' },
+  { q: 'Where can I meet new people in my area?', a: 'Try your local library, community centre, walking groups, hobby clubs or volunteering. A regular activity gives you a shared interest and a chance to see familiar faces again. Start with a friendly hello and, if you enjoy chatting, suggest meeting at the next activity. FriendPlace is available now to help adults meet new people nearby through conversation, groups and local plans.' },
+  { q: 'How do I make friends near me?', a: 'Start with local activities you enjoy: a walking group, library event, community class, volunteering or a regular coffee catch-up. Seeing the same people again gives conversation a chance to grow. FriendPlace helps adults in Australia discover local people, groups and events. Download the app for iPhone, iPad or Android and create your account to get started.' },
   { q: 'How can I make new friends as an adult?', a: 'Choose an activity you would enjoy even before you know anyone, turn up regularly and start with a small hello. Ask about a shared interest, then suggest another walk or coffee if you both enjoy the conversation. Finding new friends can take time, so there is no need to rush or feel that every introduction must become a close friendship.' },
-  { q: 'Where can I find friends after moving to a new area?', a: 'Local libraries, community centres, hobby groups and volunteering are useful places to begin. Pick a recurring activity that fits your routine so you can get to know familiar faces. Our friendship guides include practical ideas for meeting new people after moving, and FriendPlace is coming soon to support everyday local connection.' },
-  { q: 'Do I need the FriendPlace app to join groups?', a: 'FriendPlace groups, the FP Café and member conversations will be available through the app once it launches. For now, this website lets you explore FriendPlace and register your interest as a Founding Member. Registration is not app access: we will email registered members when the app is ready with how to get started.' },
+  { q: 'Where can I find friends after moving to a new area?', a: 'Local libraries, community centres, hobby groups and volunteering are useful places to begin. Pick a recurring activity that fits your routine so you can get to know familiar faces. Our friendship guides include practical ideas for meeting new people after moving, and FriendPlace is available now to support everyday local connection.' },
+  { q: 'Do I need the FriendPlace app to join groups?', a: 'Yes. Download FriendPlace from the Apple App Store or Google Play to join groups, visit the FP Café and chat with members. The app is available now. If you registered on this website earlier, use the same email address when joining in the app to keep your member number.' },
 ];
 
 const DEFAULT_FAQS = [
@@ -22,9 +22,9 @@ const DEFAULT_FAQS = [
   { q: 'How is FriendPlace different from Facebook or Meetup?', a: "We're smaller, warmer and focused on real life. There are no likes, no infinite scroll, no algorithm optimising your engagement. Just gentle nudges toward genuine belonging." },
   { q: 'Is FriendPlace safe?', a: 'Every member is verified, and we have a real human moderation team. You can report or block anyone with one tap. Community guidelines are enforced firmly but kindly.' },
   { q: 'Who runs FriendPlace?', a: 'A small Australian team based in New South Wales, backed by Founding Members like you. We are member-supported, not investor-owned.' },
-  { q: 'When will it be on the App Store?', a: 'Very soon. We are welcoming a first wave of Founding Members through TestFlight and Google Play early access while we finish the final polish.' },
+  { q: 'Where can I download FriendPlace?', a: 'FriendPlace is available now on the Apple App Store for iPhone and iPad, and on Google Play for Android. Use the Download FriendPlace button below to choose your store and get started.' },
   { q: 'What data do you collect?', a: 'The minimum to run the app safely: name, email, suburb, and what you post yourself. Full details in our Privacy Policy.' },
-  { q: 'How do I become a Founding Member?', a: 'Sign up in the first weeks of launch. The first 250 members are recognised forever with a Founding Member badge.' },
+  { q: 'How do I become a Founding Member?', a: 'All 250 Founding Member places have been filled. You can still join FriendPlace for free by downloading the app. Founding Members keep their permanent badge; if you registered earlier, use the same email address when joining in the app.' },
 ];
 
 export default async function FAQsPage() {
@@ -48,6 +48,9 @@ export default async function FAQsPage() {
       <section style={{ padding: '80px 0', background: '#FEFCF8' }}>
         <div className="container" style={{ maxWidth: 820 }}>
           <FAQAccordion faqs={items} />
+          <p style={{ textAlign: 'center', marginTop: 32 }}>
+            <a href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '14px 24px', borderRadius: 12, fontWeight: 700 }}>Download FriendPlace →</a>
+          </p>
           <p style={{ textAlign: 'center', marginTop: 48, color: '#475569', fontSize: 16 }}>
             Something else on your mind? <a href="/contact" style={{ color: '#14B8A6', fontWeight: 700 }}>Get in touch →</a>
           </p>
