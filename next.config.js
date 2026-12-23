@@ -20,6 +20,11 @@ const nextConfig = {
   // Flipping FRIENDPLACE_INDEXABLE=true in Vercel env makes the site
   // discoverable. Layered defence: X-Robots-Tag header + robots.txt
   // + meta robots (in <head>).
+  // Legacy pre-launch links now take visitors straight to the live app stores.
+  // Keep the original registration records and confirmation route available.
+  async redirects() {
+    return [{ source: '/register-interest', destination: '/#download', permanent: false }];
+  },
   async headers() {
     // iter157 Safari hardening (Garry, 7 Aug 2026): after a Vercel
     // deploy, Safari sometimes serves an OLD cached HTML that still
