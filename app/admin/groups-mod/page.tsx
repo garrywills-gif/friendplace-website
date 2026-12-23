@@ -230,7 +230,7 @@ function PostRow({
       opacity: busy ? 0.6 : 1,
       transition: 'opacity 160ms ease',
     }}>
-      <div style={{ display: 'grid', gridTemplateColumns: row.image ? '96px 1fr auto' : '48px 1fr auto', gap: 14, alignItems: 'flex-start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: row.image ? '96px minmax(0, 1fr) auto' : '48px minmax(0, 1fr) auto', gap: 14, alignItems: 'flex-start' }}>
         {row.image ? (
           <img
             src={row.image}
@@ -238,17 +238,12 @@ function PostRow({
             style={{ width: 96, height: 96, borderRadius: 12, objectFit: 'cover', background: '#F1F5F9' }}
           />
         ) : (
-          <div style={{
-            width: 48, height: 48, borderRadius: 12, background: '#F1F5F9',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24,
-          }}>
-            {row.author_avatar || '👤'}
-          </div>
+          <GroupPostAvatar value={row.author_avatar} />
         )}
 
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 800, color: '#0A2540', fontSize: 16 }}>
+            <span style={{ fontWeight: 800, color: '#0A2540', fontSize: 16, overflowWrap: 'anywhere', maxWidth: '100%' }}>
               {row.author_name || 'Someone'}
             </span>
             <Pill tone="slate">👥 {row.group_name || 'Group'}</Pill>
@@ -259,7 +254,7 @@ function PostRow({
           <div style={{ fontSize: 12, color: '#64748B', marginTop: 6 }}>
             Posted {fmtDate(row.created_at)}
           </div>
-          <p style={{ margin: '8px 0 0', color: '#0A2540', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+          <p style={{ margin: '8px 0 0', color: '#0A2540', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {row.text || <span style={{ color: '#94A3B8', fontStyle: 'italic' }}>(no text)</span>}
           </p>
           <div style={{ marginTop: 8, fontSize: 12, color: '#64748B' }}>
@@ -337,6 +332,37 @@ function PostRow({
   );
 }
 
+function GroupPostAvatar({ value }: { value?: string }) {
+  const avatar = typeof value === 'string' ? value.trim() : '';
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  let source: string | null = null;
+  if (/^https?:\/\//i.test(avatar) || /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(avatar)) {
+    source = avatar;
+  } else if (avatar.length > 128 && /^[A-Za-z0-9+/\r\n]+={0,2}$/.test(avatar)) {
+    // Some mobile profile photos arrive as bare base64 rather than a data URL.
+    const mime = avatar.startsWith('/9j/') ? 'jpeg'
+      : avatar.startsWith('iVBORw0KGgo') ? 'png'
+      : avatar.startsWith('R0lGOD') ? 'gif'
+      : avatar.startsWith('UklGR') ? 'webp' : null;
+    if (mime) source = `data:image/${mime};base64,${avatar.replace(/\s/g, '')}`;
+  }
+  // Only emoji are display labels; preset IDs and photo data never become text.
+  const emoji = avatar.length <= 24 && /^(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF])(?:[\uD83C-\uD83E][\uDC00-\uDFFF]|[\u2600-\u27BF]|\uFE0F|\u200D)*$/.test(avatar);
+  return (
+    <div aria-label="Member avatar" style={{
+      width: 48, height: 48, minWidth: 48, overflow: 'hidden',
+      borderRadius: 12, background: '#F1F5F9', fontSize: 24,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+    }}>
+      {source && failedSource !== source ? (
+        <img src={source} alt="" referrerPolicy="no-referrer"
+          style={{ width: 48, height: 48, display: 'block', objectFit: 'cover' }}
+          onError={() => setFailedSource(source)} />
+      ) : emoji ? avatar : '👤'}
+    </div>
+  );
+}
+
 function Pill({ children, tone }: { children: React.ReactNode; tone: 'slate' }) {
   const palettes: Record<string, { bg: string; ink: string; border: string }> = {
     slate: { bg: '#F1F5F9', ink: '#334155', border: '#CBD5E1' },
@@ -346,7 +372,7 @@ function Pill({ children, tone }: { children: React.ReactNode; tone: 'slate' }) 
     <span style={{
       background: p.bg, color: p.ink, border: `1px solid ${p.border}`,
       padding: '2px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800,
-      letterSpacing: '0.05em', textTransform: 'uppercase',
+      letterSpacing: '0.05em', textTransform: 'uppercase', maxWidth: '100%', overflowWrap: 'anywhere',
     }}>{children}</span>
   );
 }
