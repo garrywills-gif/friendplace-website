@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Bridge Category Tiles — six-tile workload summary above the SignalFeed.
+ * Bridge workload summary — moderation cases plus the live operational queues.
  *
  * iter155 Phase 3. Same visual style as `FoundingMembersCard` (light card,
  * bold number, one-line subtitle). Each tile is clickable and filters the
@@ -21,6 +21,10 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { mcgsApi, subscribeToBridge, type BridgeSummary, type BridgeCategoryTile } from '@/lib/mcgs-api';
+import { cmsApi, pendingGroupsApi, repliesApi } from '@/lib/cms-api';
+import { enquiriesBadgeApi } from '@/lib/enquiries-badge-api';
+import { inboxApi } from '@/lib/inbox-api';
+import { ENQUIRY_HANDLED_EVENT } from '@/lib/enquiry-handled';
 
 // Glyph + subtle accent per tile — kept minimal so numbers dominate.
 const TILE_STYLE: Record<string, { glyph: string; accent: string }> = {
@@ -43,47 +47,110 @@ function humaniseAge(seconds: number | null): string {
   return `oldest <1m`;
 }
 
+// Read the underlying queues directly: these do not all produce Bridge cases.
+const DIRECT_QUEUES = [
+  { key: 'groups', label: 'Pending groups', href: '/admin/groups/pending', glyph: '👥', accent: '#0F766E', detail: 'Awaiting group approval', load: async () => (await pendingGroupsApi.list()).count },
+  { key: 'submissions', label: 'Event submissions', href: '/admin/event-submissions', glyph: '📝', accent: '#EA580C', detail: 'Awaiting event approval', load: async () => (await cmsApi.listEventSubmissions('pending')).counts.pending },
+  { key: 'inbox', label: 'Unread inbox', href: '/admin/inbox', glyph: '📧', accent: '#2563EB', detail: 'Unread messages', load: async () => (await inboxApi.unreadCount()).count },
+  { key: 'enquiries', label: 'Enquiries', href: '/admin/enquiries', glyph: '📥', accent: '#0EA5E9', detail: 'Awaiting a response', load: async () => (await enquiriesBadgeApi.unreadCount()).count },
+  { key: 'replies', label: 'Campaign replies', href: '/admin/replies', glyph: '💌', accent: '#7C3AED', detail: 'Awaiting a response', load: async () => (await repliesApi.unreadCount()).awaiting_count },
+] as const;
+
+type QueueState = { count: number | null; error: boolean };
+
 export function BridgeCategoryTiles() {
   const [summary, setSummary] = useState<BridgeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [queues, setQueues] = useState<Record<string, QueueState>>({});
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeKey = searchParams?.get('category') || null;
 
   useEffect(() => {
     let cancelled = false;
-    let interval: ReturnType<typeof setInterval> | null = null;
+    let running = false;
+    let lastInboxCheck = 0;
 
     const load = async () => {
-      try {
-        const s = await mcgsApi.bridgeSummary();
-        if (!cancelled) { setSummary(s); setError(null); }
-      } catch (e: any) {
-        if (!cancelled) setError(e?.message || 'Could not load Bridge summary');
+      if (running) return;
+      running = true;
+      await Promise.all([
+        (async () => {
+          try {
+            const s = await mcgsApi.bridgeSummary();
+            if (!cancelled) { setSummary(s); setError(null); }
+          } catch (e: any) {
+            if (!cancelled) setError(e?.message || 'Could not load moderation queues');
+          }
+        })(),
+        ...DIRECT_QUEUES.map(async queue => {
+          // Preserve the Inbox's hourly automatic refresh cadence.
+          if (queue.key === 'inbox' && Date.now() - lastInboxCheck < 60 * 60 * 1000) return;
+          if (queue.key === 'inbox') lastInboxCheck = Date.now();
+          try {
+            const count = await queue.load();
+            if (!Number.isFinite(count) || count < 0) throw new Error('Invalid queue count');
+            if (!cancelled) setQueues(current => ({ ...current, [queue.key]: { count, error: false } }));
+          } catch {
+            // A failed request must never look like an empty queue.
+            if (!cancelled) setQueues(current => ({ ...current, [queue.key]: { count: null, error: true } }));
+          }
+        }),
+      ]);
+      running = false;
+    };
+
+    const refreshVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    const syncInbox = (event: Event) => {
+      const count = (event as CustomEvent<number>).detail;
+      if (!cancelled && Number.isFinite(count) && count >= 0) {
+        setQueues(current => ({ ...current, inbox: { count, error: false } }));
       }
     };
 
     void load();
-    // Gentle 30s poll — the SSE hook below will trigger fresher updates
-    // whenever anything actually changes.
-    interval = setInterval(load, 30_000);
-
-    const unsub = subscribeToBridge((ev) => {
-      if (ev.type.startsWith('signal.') || ev.type.startsWith('case.')) {
-        void load();
-      }
+    const interval = window.setInterval(refreshVisible, 30_000);
+    const unsub = subscribeToBridge(ev => {
+      if (ev.type.startsWith('signal.') || ev.type.startsWith('case.')) void load();
     });
+    window.addEventListener('focus', refreshVisible);
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener(ENQUIRY_HANDLED_EVENT, refreshVisible);
+    window.addEventListener('friendplace:inbox-unread-count', syncInbox);
 
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
+      window.clearInterval(interval);
       unsub();
+      window.removeEventListener('focus', refreshVisible);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener(ENQUIRY_HANDLED_EVENT, refreshVisible);
+      window.removeEventListener('friendplace:inbox-unread-count', syncInbox);
     };
   }, []);
 
   const categories = summary?.categories ?? [];
-  const total = summary?.total_actionable ?? 0;
   const milestones = summary?.milestones?.open ?? 0;
+  const incomplete = !summary || !!error || DIRECT_QUEUES.some(queue => queues[queue.key]?.count == null);
+  const waitingQueues = categories.filter(cat => cat.open > 0).length
+    + DIRECT_QUEUES.filter(queue => (queues[queue.key]?.count ?? 0) > 0).length;
+
+  // Sort all cards together so waiting work appears before empty queues.
+  // Count queues, not items: an event submission can also have a Bridge case.
+  const cards = [
+    ...DIRECT_QUEUES.map(queue => ({
+      key: queue.key,
+      count: queues[queue.key]?.count ?? null,
+      content: <DirectQueueTile queue={queue} state={queues[queue.key]} />,
+    })),
+    ...categories.map(cat => ({
+      key: cat.key,
+      count: cat.open,
+      content: <TileLink cat={cat} active={activeKey === cat.key} pathname={pathname} />,
+    })),
+  ].sort((a, b) => Number((b.count ?? 0) > 0) - Number((a.count ?? 0) > 0));
 
   return (
     <section aria-label="Bridge workload summary" style={wrap}>
@@ -91,27 +158,50 @@ export function BridgeCategoryTiles() {
         <div>
           <div style={eyebrow}>What needs your attention</div>
           <div style={heading}>
-            {summary
-              ? (total === 0
-                  ? 'Nothing needs your attention right now.'
-                  : `${total} open item${total === 1 ? '' : 's'} across six operational queues.`)
-              : 'Loading…'}
+            {waitingQueues > 0
+              ? `${waitingQueues} queue${waitingQueues === 1 ? '' : 's'} need${waitingQueues === 1 ? 's' : ''} your attention.`
+              : incomplete ? 'Checking your queues…' : 'Nothing needs your attention right now.'}
           </div>
           {milestones > 0 && (
             <div style={milestonesNote}>
               {milestones} positive milestone{milestones === 1 ? '' : 's'} — informational only.
             </div>
           )}
-          {error && <div style={errorNote}>{error}</div>}
+          {error && <div role="status" style={errorNote}>{error}</div>}
+          {DIRECT_QUEUES.some(queue => queues[queue.key]?.error) && (
+            <div role="status" style={errorNote}>Some queue counts are unavailable. Open the queue to check; we will retry automatically.</div>
+          )}
         </div>
       </div>
-
       <div style={grid}>
-        {categories.map(cat => (
-          <TileLink key={cat.key} cat={cat} active={activeKey === cat.key} pathname={pathname} />
-        ))}
+        {cards.map(card => <div key={card.key}>{card.content}</div>)}
       </div>
     </section>
+  );
+}
+
+function DirectQueueTile({ queue, state }: {
+  queue: typeof DIRECT_QUEUES[number]; state?: QueueState;
+}) {
+  const count = state?.count ?? null;
+  const waiting = count !== null && count > 0;
+  return (
+    <Link href={queue.href} style={{
+      ...tile,
+      borderColor: waiting ? queue.accent : '#E2E8F0',
+      background: waiting ? '#F0FDFA' : '#FFFFFF',
+    }}>
+      <div style={tileTop}>
+        <span aria-hidden style={{ fontSize: 22, lineHeight: 1 }}>{queue.glyph}</span>
+        <span style={{ ...tileLabel, color: queue.accent }}>{queue.label}</span>
+      </div>
+      <div style={{ ...tileCount, color: waiting ? '#0F172A' : '#94A3B8' }}>
+        {count ?? '—'}
+      </div>
+      <div style={tileSub}>
+        {state?.error ? 'Unable to check — open queue' : count === null ? 'Checking…' : waiting ? queue.detail : 'All clear'}
+      </div>
+    </Link>
   );
 }
 
