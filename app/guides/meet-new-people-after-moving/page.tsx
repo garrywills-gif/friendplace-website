@@ -17,6 +17,12 @@ export default function Guide() {
       <h2 style={h2}>Say yes a little more often</h2><p>When you are new, small invitations matter. A neighbour mentioning a local market or someone suggesting coffee might seem minor, but accepting occasionally creates the repeated contact from which friendships grow.</p>
       <h2 style={h2}>Use your new location as an easy conversation starter</h2><p>Asking someone what they like about the area, where they get good coffee or what happens locally is natural and useful. People often enjoy sharing what they know, and one recommendation can lead to another conversation.</p>
       <aside style={callout}><strong style={{ color: '#0A2540' }}>You do not need to rush it.</strong><br/>Feeling at home in a new area happens gradually. Start by building familiarity with the place. Connections with people often follow.</aside>
+      <aside style={callout} aria-label="Download FriendPlace">
+        <strong style={{ color: '#0A2540', fontSize: 22 }}>Find your people in your new area</strong>
+        <p style={{ margin: '8px 0 18px' }}>Discover people, groups and local events with FriendPlace. The app is available now and free for individual members.</p>
+        <Link href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '14px 24px', borderRadius: 12, fontWeight: 800, textDecoration: 'none' }}>Download FriendPlace →</Link>
+        <p style={{ margin: '12px 0 0', fontSize: 15 }}>For iPhone, iPad and Android. Friendship, not dating.</p>
+      </aside>
       <p><Link href="/guides/find-local-social-groups-activities" style={link}>Next: Finding local groups and activities near you →</Link></p>
     </div>
   </article>;
