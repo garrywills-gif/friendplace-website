@@ -52,6 +52,12 @@ export default function Guide() {
       <aside style={callout}><strong style={{ color: '#0A2540' }}>Keep the radius small at first.</strong><br/>A friendship is easier to maintain when meeting for a coffee or walk does not require travelling across an entire city. Starting local makes spontaneous connection much easier.</aside>
       <h2 style={h2}>Frequently asked questions</h2>
       {faq.map(item => <section key={item.q}><h3 style={h3}>{item.q}</h3><p>{item.a}</p></section>)}
+      <aside style={callout} aria-label="Download FriendPlace">
+        <strong style={{ color: '#0A2540', fontSize: 22 }}>Meet people with FriendPlace</strong>
+        <p style={{ margin: '8px 0 18px' }}>Discover local people, shared interests, groups and events. FriendPlace is available now and free for individual members.</p>
+        <Link href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '14px 24px', borderRadius: 12, fontWeight: 800, textDecoration: 'none' }}>Download FriendPlace →</Link>
+        <p style={{ margin: '12px 0 0', fontSize: 15 }}>For iPhone, iPad and Android. Friendship, not dating.</p>
+      </aside>
       <p><Link href="/guides/making-friends-as-an-adult-australia" style={link}>More: Making friends as an adult in Australia →</Link></p>
     </div>
   </article>;
