@@ -16,7 +16,12 @@ export default function Guide() {
       <h2 style={h2}>Search by interest, not just “make friends”</h2><p>If a friendship event sounds uncomfortable, look for something you would enjoy anyway. Try searches for local walking groups, book clubs, gardening groups, cooking classes, craft groups, social sport, classic cars, community gardens or volunteering. Shared interests make introductions much easier.</p>
       <h2 style={h2}>Choose recurring activities</h2><p>A one-off event can be fun, but a weekly or monthly activity gives relationships time to develop. Seeing the same people repeatedly is one of the strongest ingredients in turning strangers into familiar faces.</p>
       <h2 style={h2}>Try more than one thing</h2><p>The first group may not be your group. That does not mean local activities are not for you. Different groups have different personalities, ages and rhythms. Give yourself permission to try another until somewhere feels comfortable.</p>
-      <aside style={callout}><strong style={{ color: '#0A2540' }}>What FriendPlace is working toward</strong><br/>FriendPlace brings local people, groups, events and everyday community activity together in one place, so finding something nearby — and someone to enjoy it with — can be simpler.</aside>
+      <aside style={callout} aria-label="Download FriendPlace">
+        <strong style={{ color: '#0A2540', fontSize: 22 }}>Explore groups with FriendPlace</strong>
+        <p style={{ margin: '8px 0 18px' }}>FriendPlace brings people, groups, events and everyday community activity together in one place. The app is available now and free for individual members.</p>
+        <Link href="/#download" style={{ display: 'inline-block', background: '#0F766E', color: '#FFFFFF', padding: '14px 24px', borderRadius: 12, fontWeight: 800, textDecoration: 'none' }}>Download FriendPlace →</Link>
+        <p style={{ margin: '12px 0 0', fontSize: 15 }}>For iPhone, iPad and Android. Friendship, not dating.</p>
+      </aside>
       <p><Link href="/guides" style={link}>← Explore all FriendPlace Guides</Link></p>
     </div>
   </article>;
