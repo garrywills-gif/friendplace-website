@@ -35,13 +35,35 @@ function fmt(dt?: string) {
   return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+// Pasted email content carries its own colours, including declarations at the
+// start of a style attribute. Normalise the HTML used by BOTH preview and send.
+function brandMessageBody(html: string) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  template.content.querySelectorAll('style, link, meta, script').forEach(el => el.remove());
+  template.content.querySelectorAll<HTMLElement>('*').forEach(el => {
+    el.removeAttribute('color');
+    el.removeAttribute('bgcolor');
+    el.style.removeProperty('background');
+    el.style.removeProperty('background-color');
+    const colour = el.tagName === 'A' ? '#46E6D5' : '#FFFFFF';
+    el.style.setProperty('color', colour, 'important');
+    el.style.setProperty('-webkit-text-fill-color', colour, 'important');
+  });
+  return template.innerHTML;
+}
+
+function composeMessageHtml(html: string, text: string) {
+  if (html.trim()) return html.trim();
+  const escaped = text.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return escaped.split(/\n{2,}/)
+    .map(p => '<p style="margin:0 0 20px;">' + p.replace(/\n/g, '<br>') + '</p>')
+    .join('');
+}
+
 function brandReplyHtml(html: string) {
   if (!html) return '';
-  const cleaned = html
-    .replace(/\scolor\s*:\s*[^;"']+;?/gi, '')
-    .replace(/\sbackground(?:-color)?\s*:\s*[^;"']+;?/gi, '')
-    .replace(/\sbgcolor=(["'])[^"']*\1/gi, '')
-    .replace(/\scolor=(["'])[^"']*\1/gi, '');
+  const cleaned = brandMessageBody(html);
   const branded = cleaned.replace(
     /Because you belong too\./g,
     '<span style="color:#FFFFFF;font-weight:700;">Because you belong too.</span>',
@@ -63,11 +85,7 @@ function brandReplyHtml(html: string) {
 
 function brandComposeHtml(html: string, includeFooter: boolean) {
   if (!html) return '';
-  const cleaned = html
-    .replace(/\scolor\s*:\s*[^;"']+;?/gi, '')
-    .replace(/\sbackground(?:-color)?\s*:\s*[^;"']+;?/gi, '')
-    .replace(/\sbgcolor=(["'])[^"']*\1/gi, '')
-    .replace(/\scolor=(["'])[^"']*\1/gi, '');
+  const cleaned = brandMessageBody(html);
 
   const footer = includeFooter
     ? '<div style="border-top:1px solid #35536E;margin-top:34px;padding-top:24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#FFFFFF;">' +
@@ -877,12 +895,7 @@ function ComposeEmailModal({
     try {
       // Compose preview is rendered locally so it works even before the
       // backend compose-preview endpoint is published.
-      const messageHtml = bodyHtml.trim() ||
-        bodyText
-          .trim()
-          .split(/\n{2,}/)
-          .map((p) => '<p style="margin:0 0 20px;">' + p.replace(/\n/g, '<br>') + '</p>')
-          .join('');
+      const messageHtml = composeMessageHtml(bodyHtml, bodyText);
       setPreview({
         subject: subject.trim(),
         from_email: fromMailbox,
@@ -903,7 +916,7 @@ function ComposeEmailModal({
         to_email: toEmail.trim(),
         subject: subject.trim(),
         body_text: bodyText.trim(),
-        body_html: brandComposeHtml(bodyHtml.trim(), includeFooter) || undefined,
+        body_html: brandComposeHtml(composeMessageHtml(bodyHtml, bodyText), includeFooter) || undefined,
         from_mailbox: fromMailbox,
         include_footer: false,
         attachments: attachments.map((a) => ({
