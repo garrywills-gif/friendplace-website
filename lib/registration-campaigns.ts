@@ -44,7 +44,7 @@ async function getJson(path: string) {
 
 // Include archived campaign sends and Inbox sends so moving a campaign out
 // of the main view never makes someone look uncontacted.
-export async function loadCommunicationIndex(): Promise<CommunicationIndex> {
+export async function loadCommunicationIndex(registrations: CRMFoundingMember[] = []): Promise<CommunicationIndex> {
   const [active, archived, inbox] = await Promise.all([
     campaignsApi.list(),
     getJson('/campaigns?archived=true'),
@@ -61,15 +61,19 @@ export async function loadCommunicationIndex(): Promise<CommunicationIndex> {
   const index: CommunicationIndex = { sent: new Map(), drafts: new Map() };
   for (const message of inbox.rows) {
     record(index.sent, [emailKey(message.to_email)], {
-      at: validDate(message.sent_at || message.created_at || message.received_at),
+      at: validDate(message.created_at || message.received_at),
       subject: message.subject || 'Inbox email',
     });
   }
   const campaigns = [...new Map([...active.rows, ...archived.rows].map(campaign => [campaign.id, campaign])).values()] as any[];
+  const registrationEmails = new Map(registrations.map(registration => [registration.id, registration.email]));
   for (const campaign of campaigns) {
     if (['draft', 'scheduled', 'sending'].includes(campaign.status)) {
       for (const id of campaign.audience_filter?.member_ids || []) {
-        index.drafts.set(idKey(id), { id: campaign.id, name: campaign.name || 'Campaign draft' });
+        const draft = { id: campaign.id, name: campaign.name || 'Campaign draft' };
+        index.drafts.set(idKey(id), draft);
+        const email = registrationEmails.get(id);
+        if (email) index.drafts.set(emailKey(email), draft);
       }
     }
   }
@@ -120,7 +124,7 @@ export async function checkContactHistory(registration: CRMFoundingMember, index
       emailed: !!last,
       sentAt: last?.at || null,
       subject: last?.subject || '',
-      draft: index.drafts.get(idKey(registration.id)),
+      draft: index.drafts.get(idKey(registration.id)) || index.drafts.get(emailKey(registration.email)),
       failed, acknowledgementAt,
     };
   } catch (error: any) {
