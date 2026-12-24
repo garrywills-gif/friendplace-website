@@ -30,6 +30,10 @@ function registrationAppState(registration: CRMFoundingMember, appEmails: Set<st
 function RegisteredNotAppMembers() {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectionScope, setSelectionScope] = useState<'page' | 'all'>('page');
+  const [selectingAll, setSelectingAll] = useState(false);
+  const allSelectionLock = useRef(false);
+  const selectionContext = useRef('');
   const [includePreviouslyEmailed, setIncludePreviouslyEmailed] = useState(false);
   const [mailIndex, setMailIndex] = useState<CommunicationIndex | null>(null);
   const [contactHistory, setContactHistory] = useState<Record<string, ContactHistory>>({});
@@ -93,7 +97,8 @@ function RegisteredNotAppMembers() {
 
   useEffect(() => { void refresh(); return () => { request.current += 1; }; }, [refresh]);
   useEffect(() => { setPage(1); }, [query, foundersOnly, registrationView, emailDateFilter, excludeRecent, emailDateSort]);
-  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); }, [query, foundersOnly, registrationView, page, includePreviouslyEmailed, emailDateFilter, excludeRecent, emailDateSort]);
+  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); setSelectionScope('page'); }, [query, foundersOnly, registrationView, includePreviouslyEmailed, emailDateFilter, excludeRecent, emailDateSort]);
+  useEffect(() => { if (selectionScope === 'page') setSelectedIds([]); }, [page]);
 
   const classified = (snapshot?.registrations || []).map(registration => ({
     registration, state: registrationAppState(registration, snapshot!.emails),
@@ -107,6 +112,7 @@ function RegisteredNotAppMembers() {
     if (foundersOnly && !founder) return false;
     return !wanted || [registration.first_name, registration.last_name, registration.email, registration.member_number_display, String(registration.founder_number || '')].some(value => (value || '').toLowerCase().includes(wanted));
   });
+  selectionContext.current = JSON.stringify([snapshot?.checkedAt, query, foundersOnly, registrationView, includePreviouslyEmailed, emailDateFilter, excludeRecent, emailDateSort]);
   const requiresAllHistory = emailDateFilter !== 'all' || excludeRecent !== 'none' || emailDateSort !== 'registration';
   const pendingHistories = baseFiltered.filter(registration => !contactHistory[registration.id]).length;
   const historyDatesLoading = requiresAllHistory && pendingHistories > 0 && !historyError;
@@ -150,11 +156,13 @@ function RegisteredNotAppMembers() {
     return () => { cancelled = true; };
   }, [snapshot, mailIndex, historyScopeKey]);
 
-  const eligible = (registration: CRMFoundingMember) => !!snapshot && !loading && !creatingDraft && !historyDatesLoading
+  const eligible = (registration: CRMFoundingMember) => !!snapshot && !loading && !creatingDraft && !selectingAll && !historyDatesLoading
     && matchesEmailDates(contactHistory[registration.id], emailDateFilter, excludeRecent, new Date())
     && canSelectInvitation(registration, snapshot.emails, contactHistory[registration.id], includePreviouslyEmailed);
 
   const selectBatch = (limit: number) => {
+    if (allSelectionLock.current) return;
+    setSelectionScope('page');
     const emails = new Set<string>();
     const ids: string[] = [];
     for (const registration of visible) {
@@ -172,18 +180,56 @@ function RegisteredNotAppMembers() {
         : 'No selectable people on this page yet. Check the reason beside each tick box, or wait for email history to finish.');
     } else setError(null);
   };
+  const selectAllMatching = async () => {
+    if (!snapshot || !mailIndex || loading || creatingDraft || allSelectionLock.current) return;
+    allSelectionLock.current = true;
+    setSelectingAll(true);
+    setError(null);
+    setSelectedIds([]);
+    const context = selectionContext.current;
+    const checked = { ...contactHistory };
+    try {
+      const missing = baseFiltered.filter(registration => !checked[registration.id]);
+      for (let offset = 0; offset < missing.length; offset += 4) {
+        const results = await Promise.all(missing.slice(offset, offset + 4).map(async registration => ({
+          id: registration.id, history: await checkContactHistory(registration, mailIndex),
+        })));
+        if (context !== selectionContext.current) return;
+        results.forEach(result => { checked[result.id] = result.history; });
+        setContactHistory(current => ({ ...current, ...Object.fromEntries(results.map(result => [result.id, result.history])) }));
+      }
+      if (context !== selectionContext.current) return;
+      const emails = new Set<string>();
+      const ids: string[] = [];
+      for (const registration of baseFiltered) {
+        const email = normaliseEmail(registration.email);
+        if (!canSelectInvitation(registration, snapshot.emails, checked[registration.id], includePreviouslyEmailed)
+          || !matchesEmailDates(checked[registration.id], emailDateFilter, excludeRecent, new Date())
+          || emails.has(email)) continue;
+        emails.add(email);
+        ids.push(registration.id);
+      }
+      setSelectionScope('all');
+      setSelectedIds(ids);
+      if (!ids.length) setError('No selectable recipients match these filters. Check email history, recent-email exclusions and the deliberate follow-up option.');
+    } catch (error: any) {
+      setError(error?.message || 'Could not select all matching recipients.');
+    } finally {
+      allSelectionLock.current = false;
+      setSelectingAll(false);
+    }
+  };
   const toggleSelected = (registration: CRMFoundingMember) => {
     if (!eligible(registration)) return;
     setSelectedIds(current => {
       if (current.includes(registration.id)) return current.filter(id => id !== registration.id);
-      if (current.length >= 25) return current;
       const duplicate = snapshot?.registrations.some(row =>
         current.includes(row.id) && normaliseEmail(row.email) === normaliseEmail(registration.email));
       return duplicate ? current : [...current, registration.id];
     });
   };
   const createBatchDraft = async () => {
-    if (creationLock.current || !selectedIds.length || selectedIds.length > 25) return;
+    if (creationLock.current || allSelectionLock.current || !selectedIds.length) return;
     creationLock.current = true;
     setCreatingDraft(true);
     setError(null);
@@ -332,7 +378,7 @@ function RegisteredNotAppMembers() {
       <div style={{ margin: '18px 0', padding: 18, background: '#F0FDFA', border: '1px solid #99F6E4', borderRadius: 12 }}>
         <strong style={{ color: '#0A2540' }}>Small email batches</strong>
         <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 12px' }}>
-          Choose up to 25 people from this page. Previously emailed people are excluded unless you deliberately choose the follow-up option below. Opted-out records, app members and people in scheduled/sending campaigns cannot be selected. Existing unsent drafts are shown as warnings; they do not lock the tick boxes.
+          Choose 10 or 25 from this page, tick people individually, or select all matching recipients across every page. Previously emailed people are excluded unless you deliberately choose the follow-up option below. Opted-out records, app members and people in scheduled/sending campaigns cannot be selected. Existing unsent drafts are shown as warnings; they do not lock the tick boxes.
           Automatic registration receipts are shown separately and do not count as a personal follow-up.
         </p>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 12, padding: 12, background: '#FFFFFF', border: '1px solid #0F766E', borderRadius: 8 }}>
@@ -341,14 +387,16 @@ function RegisteredNotAppMembers() {
           Include previously emailed people for a deliberate follow-up
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || historyDatesLoading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select 10 recipients</button>
-          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select 25 recipients</button>
-          <button type="button" style={pagerBtn} disabled={creatingDraft} onClick={() => setSelectedIds([])}>Clear selection</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || historyDatesLoading || creatingDraft || selectingAll || !!createdDraftId} onClick={() => selectBatch(10)}>Select 10 recipients</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || selectingAll || !!createdDraftId} onClick={() => selectBatch(25)}>Select 25 recipients</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || selectingAll || !!historyError || !!createdDraftId} onClick={() => void selectAllMatching()}>{selectingAll ? 'Checking all matching recipients…' : 'Select all matching recipients'}</button>
+          <button type="button" style={pagerBtn} disabled={creatingDraft || selectingAll} onClick={() => { setSelectedIds([]); setSelectionScope('page'); }}>Clear selection</button>
           <button type="button" style={{ ...pagerBtn, background: '#0F766E', color: '#FFFFFF' }}
-            disabled={!selectedIds.length || loading || historyDatesLoading || !mailIndex || !!historyError || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
+            disabled={!selectedIds.length || selectingAll || loading || historyDatesLoading || !mailIndex || !!historyError || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
             {creatingDraft ? 'Checking dates and creating draft…' : `Create draft campaign (${selectedIds.length})`}
           </button>
         </div>
+        {selectionScope === 'all' && selectedIds.length > 0 && <p role="status" style={{ marginTop: 10, color: '#0F766E', fontWeight: 700 }}>{selectedIds.length} selected across all pages. Your filters and recent-email exclusions have been applied.</p>}
         <p style={{ margin: '10px 0 0', fontSize: 13, color: '#475569' }}>Creates a draft only. Review the recipients and email in Campaigns before choosing Send.</p>
         {historyError && <div role="alert" style={errBanner}>{historyError} Selection is disabled until the history check succeeds.</div>}
         {snapshot && !mailIndex && !historyError && <p style={{ fontSize: 13 }}>Checking sent emails and existing drafts…</p>}
