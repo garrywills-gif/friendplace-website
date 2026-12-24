@@ -132,9 +132,9 @@ export async function checkContactHistory(registration: CRMFoundingMember, index
   }
 }
 
-export function canSelectInvitation(registration: CRMFoundingMember, appEmails: Set<string>, history?: ContactHistory): boolean {
+export function canSelectInvitation(registration: CRMFoundingMember, appEmails: Set<string>, history?: ContactHistory, allowPreviouslyEmailed = false): boolean {
   const email = (registration.email || '').trim().toLowerCase();
-  return !!history && !history.error && !history.emailed && !history.draft
+  return !!history && !history.error && (!history.emailed || allowPreviouslyEmailed) && !history.draft
     && !registration.is_reserved
     && ['registered', 'invited'].includes(registration.status)
     && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
