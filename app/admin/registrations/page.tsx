@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { loadCommunicationIndex, checkContactHistory, canSelectInvitation, type ContactHistory, type CommunicationIndex } from '@/lib/registration-campaigns';
+import { loadCommunicationIndex, checkContactHistory, canSelectInvitation, invitationBlockReason, type ContactHistory, type CommunicationIndex } from '@/lib/registration-campaigns';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { cmsApi, foundingMembersCrmApi, campaignsApi, type MemberRow, type CRMFoundingMember } from '@/lib/cms-api';
 
@@ -148,6 +148,12 @@ function RegisteredNotAppMembers() {
       if (ids.length >= limit) break;
     }
     setSelectedIds(ids);
+    if (!ids.length) {
+      const previous = visible.filter(registration => contactHistory[registration.id]?.emailed).length;
+      setError(previous && !includePreviouslyEmailed
+        ? 'These people have already been emailed. Tick “Include previously emailed people for a deliberate follow-up” above, then select your batch.'
+        : 'No selectable people on this page yet. Check the reason beside each tick box, or wait for email history to finish.');
+    } else setError(null);
   };
   const toggleSelected = (registration: CRMFoundingMember) => {
     if (!eligible(registration)) return;
@@ -264,7 +270,7 @@ function RegisteredNotAppMembers() {
           Choose up to 25 people from this page. Previously emailed people are excluded unless you deliberately choose the follow-up option below. Opted-out records, app members and people in another selected-recipient draft cannot be selected.
           Automatic registration receipts are shown separately and do not count as a personal follow-up.
         </p>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 12, padding: 12, background: '#FFFFFF', border: '1px solid #0F766E', borderRadius: 8 }}>
           <input type="checkbox" checked={includePreviouslyEmailed} disabled={creatingDraft || !!createdDraftId}
             onChange={event => setIncludePreviouslyEmailed(event.target.checked)} />
           Include previously emailed people for a deliberate follow-up
@@ -289,13 +295,19 @@ function RegisteredNotAppMembers() {
       <div style={{ display: 'grid', gap: 10 }}>
         {visible.map(registration => {
           const founder = typeof registration.founder_number === 'number' && registration.founder_number >= 1 && registration.founder_number <= 250;
+          const blockedReason = snapshot ? invitationBlockReason(registration, snapshot.emails, contactHistory[registration.id], includePreviouslyEmailed) : 'Checking membership…';
           return <article key={registration.id} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 18, overflowWrap: 'anywhere' }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
               <input type="checkbox" aria-label={'Select ' + (registration.first_name || registration.email || 'registration')}
                 checked={selectedIds.includes(registration.id)} disabled={!eligible(registration) || !!createdDraftId}
+                title={blockedReason || 'Select for this campaign draft'}
+                aria-describedby={'selection-reason-' + registration.id}
                 onChange={() => toggleSelected(registration)} />
               <strong style={{ color: '#0A2540' }}>{[registration.first_name, registration.last_name].filter(Boolean).join(' ') || 'Website registration'}</strong>
             </label>
+            <div id={'selection-reason-' + registration.id} style={{ marginTop: 8, color: blockedReason ? '#92400E' : '#0F766E', fontSize: 13 }}>
+              {createdDraftId ? 'A draft has been saved — open it above.' : blockedReason || (selectedIds.includes(registration.id) ? 'Selected for this draft.' : 'Ready to select.')}
+            </div>
             {founder && <span style={{ marginLeft: 12, color: '#0F766E', fontWeight: 700 }}>🌟 Founding Member #{String(registration.founder_number).padStart(4, '0')}</span>}
             {!founder && registration.member_number_display && <span style={{ marginLeft: 12, color: '#64748B' }}>{registration.member_number_display}</span>}
             <div style={{ color: '#475569', marginTop: 6 }}>{registration.email || 'Email missing'}</div>
