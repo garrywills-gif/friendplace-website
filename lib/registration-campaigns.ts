@@ -49,14 +49,14 @@ export async function loadCommunicationIndex(registrations: CRMFoundingMember[] 
   const [active, archived, inbox] = await Promise.all([
     campaignsApi.list(),
     getJson('/campaigns?archived=true'),
-    inboxApi.listSent({ limit: 200 }),
+    inboxApi.listSent({ limit: 5000 }),
   ]);
   for (const list of [active, archived]) {
     if (!Array.isArray(list.rows) || (Number.isFinite(list.count) && list.count > list.rows.length)) {
       throw new Error('Campaign history is incomplete. Please refresh before creating a batch.');
     }
   }
-  if (!Array.isArray(inbox.rows) || inbox.count > inbox.rows.length || inbox.rows.length >= 200) {
+  if (!Array.isArray(inbox.rows) || inbox.count > inbox.rows.length || inbox.rows.length >= 5000) {
     throw new Error('Sent Inbox history is incomplete. Please check it before creating a batch.');
   }
   const index: CommunicationIndex = { sent: new Map(), drafts: new Map() };
