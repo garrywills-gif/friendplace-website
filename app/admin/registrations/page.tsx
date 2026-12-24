@@ -51,6 +51,7 @@ function RegisteredNotAppMembers() {
     setError(null);
     // Hide the old result if a fresh comparison fails.
     setSnapshot(null);
+    setSelectedIds([]);
     setMailIndex(null);
     setContactHistory({});
     setHistoryError(null);
@@ -273,7 +274,7 @@ function RegisteredNotAppMembers() {
           <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select up to 25 on this page</button>
           <button type="button" style={pagerBtn} disabled={creatingDraft} onClick={() => setSelectedIds([])}>Clear selection</button>
           <button type="button" style={{ ...pagerBtn, background: '#0F766E', color: '#FFFFFF' }}
-            disabled={!selectedIds.length || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
+            disabled={!selectedIds.length || loading || !mailIndex || !!historyError || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
             {creatingDraft ? 'Checking dates and creating draft…' : `Create draft campaign (${selectedIds.length})`}
           </button>
         </div>
