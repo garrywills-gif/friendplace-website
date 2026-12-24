@@ -29,6 +29,7 @@ function registrationAppState(registration: CRMFoundingMember, appEmails: Set<st
 function RegisteredNotAppMembers() {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [includePreviouslyEmailed, setIncludePreviouslyEmailed] = useState(false);
   const [mailIndex, setMailIndex] = useState<CommunicationIndex | null>(null);
   const [contactHistory, setContactHistory] = useState<Record<string, ContactHistory>>({});
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -87,7 +88,7 @@ function RegisteredNotAppMembers() {
 
   useEffect(() => { void refresh(); return () => { request.current += 1; }; }, [refresh]);
   useEffect(() => { setPage(1); }, [query, foundersOnly, registrationView]);
-  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); }, [query, foundersOnly, registrationView, page]);
+  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); }, [query, foundersOnly, registrationView, page, includePreviouslyEmailed]);
 
   const classified = (snapshot?.registrations || []).map(registration => ({
     registration, state: registrationAppState(registration, snapshot!.emails),
@@ -133,7 +134,7 @@ function RegisteredNotAppMembers() {
   }, [snapshot, mailIndex, visibleKey]);
 
   const eligible = (registration: CRMFoundingMember) => !!snapshot && !loading && !creatingDraft
-    && canSelectInvitation(registration, snapshot.emails, contactHistory[registration.id]);
+    && canSelectInvitation(registration, snapshot.emails, contactHistory[registration.id], includePreviouslyEmailed);
 
   const selectBatch = (limit: number) => {
     const emails = new Set<string>();
@@ -180,7 +181,7 @@ function RegisteredNotAppMembers() {
       const emails = new Set<string>();
       const ids = candidates.filter(registration => {
         const email = normaliseEmail(registration.email);
-        if (!canSelectInvitation(registration, fresh.emails, checked[registration.id]) || emails.has(email)) return false;
+        if (!canSelectInvitation(registration, fresh.emails, checked[registration.id], includePreviouslyEmailed) || emails.has(email)) return false;
         emails.add(email);
         return true;
       }).map(registration => registration.id);
@@ -259,9 +260,14 @@ function RegisteredNotAppMembers() {
       <div style={{ margin: '18px 0', padding: 18, background: '#F0FDFA', border: '1px solid #99F6E4', borderRadius: 12 }}>
         <strong style={{ color: '#0A2540' }}>Small email batches</strong>
         <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 12px' }}>
-          Choose up to 25 people from this page. Previously emailed people, opted-out records, app members and people in another selected-recipient draft cannot be selected.
+          Choose up to 25 people from this page. Previously emailed people are excluded unless you deliberately choose the follow-up option below. Opted-out records, app members and people in another selected-recipient draft cannot be selected.
           Automatic registration receipts are shown separately and do not count as a personal follow-up.
         </p>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 12 }}>
+          <input type="checkbox" checked={includePreviouslyEmailed} disabled={creatingDraft || !!createdDraftId}
+            onChange={event => setIncludePreviouslyEmailed(event.target.checked)} />
+          Include previously emailed people for a deliberate follow-up
+        </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select up to 10 on this page</button>
           <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select up to 25 on this page</button>
