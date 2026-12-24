@@ -230,7 +230,7 @@ const normaliseEmail = (email?: string) => (email || '').trim().toLowerCase();
 // CRM invitation/Joined status is not evidence of an app account.
 function registrationAppState(registration: CRMFoundingMember, appEmails: Set<string>): RegistrationAppState {
   const email = normaliseEmail(registration.email);
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return 'review';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'review';
   if (appEmails.has(email)) return 'app';
   // A manually joined record without an email match may use another address.
   if (registration.status === 'joined') return 'review';
