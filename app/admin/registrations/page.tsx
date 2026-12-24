@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { loadCommunicationIndex, checkContactHistory, canSelectInvitation, invitationBlockReason, type ContactHistory, type CommunicationIndex } from '@/lib/registration-campaigns';
+import { matchesEmailDates, compareEmailDates, type EmailDateFilter, type RecentEmailExclusion, type EmailDateSort } from '@/lib/registration-email-filters';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { cmsApi, foundingMembersCrmApi, campaignsApi, type MemberRow, type CRMFoundingMember } from '@/lib/cms-api';
 
@@ -42,6 +43,9 @@ function RegisteredNotAppMembers() {
   const [query, setQuery] = useState('');
   const [foundersOnly, setFoundersOnly] = useState(false);
   const [registrationView, setRegistrationView] = useState<'unmatched' | 'all' | 'review'>('unmatched');
+  const [emailDateFilter, setEmailDateFilter] = useState<EmailDateFilter>('all');
+  const [excludeRecent, setExcludeRecent] = useState<RecentEmailExclusion>('none');
+  const [emailDateSort, setEmailDateSort] = useState<EmailDateSort>('registration');
   const [page, setPage] = useState(1);
   const request = useRef(0);
 
@@ -88,8 +92,8 @@ function RegisteredNotAppMembers() {
   }, []);
 
   useEffect(() => { void refresh(); return () => { request.current += 1; }; }, [refresh]);
-  useEffect(() => { setPage(1); }, [query, foundersOnly, registrationView]);
-  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); }, [query, foundersOnly, registrationView, page, includePreviouslyEmailed]);
+  useEffect(() => { setPage(1); }, [query, foundersOnly, registrationView, emailDateFilter, excludeRecent, emailDateSort]);
+  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); }, [query, foundersOnly, registrationView, page, includePreviouslyEmailed, emailDateFilter, excludeRecent, emailDateSort]);
 
   const classified = (snapshot?.registrations || []).map(registration => ({
     registration, state: registrationAppState(registration, snapshot!.emails),
@@ -98,16 +102,28 @@ function RegisteredNotAppMembers() {
   const review = classified.filter(item => item.state === 'review');
   const wanted = query.trim().toLowerCase();
   const selected = registrationView === 'all' ? classified : registrationView === 'review' ? review : unmatched;
-  const filtered = selected.map(item => item.registration).filter(registration => {
+  const baseFiltered = selected.map(item => item.registration).filter(registration => {
     const founder = typeof registration.founder_number === 'number' && registration.founder_number >= 1 && registration.founder_number <= 250;
     if (foundersOnly && !founder) return false;
     return !wanted || [registration.first_name, registration.last_name, registration.email, registration.member_number_display, String(registration.founder_number || '')].some(value => (value || '').toLowerCase().includes(wanted));
   });
+  const requiresAllHistory = emailDateFilter !== 'all' || excludeRecent !== 'none' || emailDateSort !== 'registration';
+  const pendingHistories = baseFiltered.filter(registration => !contactHistory[registration.id]).length;
+  const historyDatesLoading = requiresAllHistory && pendingHistories > 0 && !historyError;
+  const unavailableDates = baseFiltered.filter(registration => {
+    const history = contactHistory[registration.id];
+    return history && (history.error || (history.emailed && !history.sentAt));
+  }).length;
+  const dateNow = new Date();
+  const filtered = historyDatesLoading ? [] : baseFiltered
+    .filter(registration => matchesEmailDates(contactHistory[registration.id], emailDateFilter, excludeRecent, dateNow))
+    .sort((a, b) => compareEmailDates(contactHistory[a.id], contactHistory[b.id], emailDateSort));
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  const visibleKey = visible.map(registration => registration.id).join('|');
+  const historyScope = requiresAllHistory ? baseFiltered : visible;
+  const historyScopeKey = historyScope.map(registration => registration.id).join('|');
 
   useEffect(() => {
     if (!snapshot) return;
@@ -121,7 +137,7 @@ function RegisteredNotAppMembers() {
   useEffect(() => {
     if (!snapshot || !mailIndex) return;
     let cancelled = false;
-    const missing = visible.filter(registration => !contactHistory[registration.id]);
+    const missing = historyScope.filter(registration => !contactHistory[registration.id]);
     (async () => {
       for (let offset = 0; offset < missing.length; offset += 4) {
         const results = await Promise.all(missing.slice(offset, offset + 4).map(async registration => ({
@@ -132,9 +148,10 @@ function RegisteredNotAppMembers() {
       }
     })();
     return () => { cancelled = true; };
-  }, [snapshot, mailIndex, visibleKey]);
+  }, [snapshot, mailIndex, historyScopeKey]);
 
-  const eligible = (registration: CRMFoundingMember) => !!snapshot && !loading && !creatingDraft
+  const eligible = (registration: CRMFoundingMember) => !!snapshot && !loading && !creatingDraft && !historyDatesLoading
+    && matchesEmailDates(contactHistory[registration.id], emailDateFilter, excludeRecent, new Date())
     && canSelectInvitation(registration, snapshot.emails, contactHistory[registration.id], includePreviouslyEmailed);
 
   const selectBatch = (limit: number) => {
@@ -188,13 +205,14 @@ function RegisteredNotAppMembers() {
       const emails = new Set<string>();
       const ids = candidates.filter(registration => {
         const email = normaliseEmail(registration.email);
-        if (!canSelectInvitation(registration, fresh.emails, checked[registration.id], includePreviouslyEmailed) || emails.has(email)) return false;
+        if (!canSelectInvitation(registration, fresh.emails, checked[registration.id], includePreviouslyEmailed)
+          || !matchesEmailDates(checked[registration.id], emailDateFilter, excludeRecent, new Date()) || emails.has(email)) return false;
         emails.add(email);
         return true;
       }).map(registration => registration.id);
       if (ids.length !== requested.length) {
         setSelectedIds([]);
-        throw new Error('Some selected people have already been emailed, are in a scheduled/sending campaign, joined the app, or could not be checked. Please review the updated dates and select the batch again.');
+        throw new Error('Some selected people were emailed within your excluded date range, have already been emailed, are in a scheduled/sending campaign, joined the app, or could not be checked. Please review the updated dates and select the batch again.');
       }
       const existingDrafts = candidates.filter(registration => checked[registration.id]?.draft?.status === 'draft');
       if (existingDrafts.length && !window.confirm(
@@ -271,6 +289,46 @@ function RegisteredNotAppMembers() {
           <input type="checkbox" checked={foundersOnly} onChange={event => setFoundersOnly(event.target.checked)} /> Founding Members only
         </label>
       </div>
+      <div style={{ ...filterRow, marginTop: 16, padding: 16, background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+        <label style={{ color: '#0A2540', fontSize: 14 }}>
+          Show email dates
+          <select aria-label="Filter by emailed date" value={emailDateFilter}
+            onChange={event => { setEmailDateFilter(event.target.value as EmailDateFilter); setExcludeRecent('none'); }}
+            style={{ ...select, display: 'block', marginTop: 6 }}>
+            <option value="all">All email dates</option>
+            <option value="today">Emailed today</option>
+            <option value="last7">Emailed in the last 7 days</option>
+            <option value="never">No follow-up email recorded</option>
+          </select>
+        </label>
+        <label style={{ color: '#0A2540', fontSize: 14 }}>
+          Exclude recent emails
+          <select aria-label="Exclude recently emailed people" value={excludeRecent}
+            onChange={event => { setExcludeRecent(event.target.value as RecentEmailExclusion); setEmailDateFilter('all'); }}
+            style={{ ...select, display: 'block', marginTop: 6 }}>
+            <option value="none">Do not exclude by date</option>
+            <option value="today">Exclude emailed today</option>
+            <option value="last7">Exclude emailed in the last 7 days</option>
+          </select>
+        </label>
+        <label style={{ color: '#0A2540', fontSize: 14 }}>
+          Sort by
+          <select aria-label="Sort by emailed date" value={emailDateSort}
+            onChange={event => setEmailDateSort(event.target.value as EmailDateSort)}
+            style={{ ...select, display: 'block', marginTop: 6 }}>
+            <option value="registration">Registration order</option>
+            <option value="newest">Last emailed — newest first</option>
+            <option value="oldest">Last emailed — oldest first</option>
+          </select>
+        </label>
+        <div style={{ width: '100%', fontSize: 13, color: '#64748B' }}>Sydney calendar dates. Last 7 days includes today and the previous six days. Signup receipts do not count as follow-up emails.</div>
+        {historyDatesLoading && <div role="status" style={{ width: '100%', fontSize: 13, color: '#0F766E' }}>
+          Checking email dates across the full list: {baseFiltered.length - pendingHistories} of {baseFiltered.length} checked…
+        </div>}
+        {requiresAllHistory && unavailableDates > 0 && <div role="status" style={{ width: '100%', fontSize: 13, color: '#92400E' }}>
+          {unavailableDates} records have unavailable email history or an unknown sent date. They are excluded from date filters and recent-email exclusions until checked.
+        </div>}
+      </div>
       <div style={{ margin: '18px 0', padding: 18, background: '#F0FDFA', border: '1px solid #99F6E4', borderRadius: 12 }}>
         <strong style={{ color: '#0A2540' }}>Small email batches</strong>
         <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 12px' }}>
@@ -283,11 +341,11 @@ function RegisteredNotAppMembers() {
           Include previously emailed people for a deliberate follow-up
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select 10 recipients</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || historyDatesLoading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select 10 recipients</button>
           <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select 25 recipients</button>
           <button type="button" style={pagerBtn} disabled={creatingDraft} onClick={() => setSelectedIds([])}>Clear selection</button>
           <button type="button" style={{ ...pagerBtn, background: '#0F766E', color: '#FFFFFF' }}
-            disabled={!selectedIds.length || loading || !mailIndex || !!historyError || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
+            disabled={!selectedIds.length || loading || historyDatesLoading || !mailIndex || !!historyError || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
             {creatingDraft ? 'Checking dates and creating draft…' : `Create draft campaign (${selectedIds.length})`}
           </button>
         </div>
@@ -351,7 +409,7 @@ function RegisteredNotAppMembers() {
           </article>;
         })}
       </div>
-      {snapshot && !filtered.length && <div style={emptyBox}>No registrations in this view.</div>}
+      {snapshot && !historyDatesLoading && !filtered.length && <div style={emptyBox}>No registrations match these filters.</div>}
       {pages > 1 && <div style={pager}>
         <button type="button" style={pagerBtn} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>← Previous</button>
         <span>Page {currentPage} of {pages}</span>
