@@ -182,7 +182,7 @@ export default function FoundingMembersCRMPage() {
         </div>
         <p style={{ ...introCopy, flex: 'none', maxWidth: 'none', margin: 0, fontSize: 13, lineHeight: 1.4 }}>
           Only registrations numbered #0001 to #0250 appear here, whether or not they have joined the app.
-          Later registrations and app accounts are in <Link href="/admin/members">Members &amp; registrations →</Link>.
+          Later registrations are in <Link href="/admin/registrations">Registrations</Link>; app accounts are in <Link href="/admin/members">App members</Link>.
           Membership numbers and badges are unchanged.
         </p>
       </div>
