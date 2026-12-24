@@ -194,8 +194,14 @@ function RegisteredNotAppMembers() {
       }).map(registration => registration.id);
       if (ids.length !== requested.length) {
         setSelectedIds([]);
-        throw new Error('Some selected people have already been emailed, are in another draft, joined the app, or could not be checked. Please review the updated dates and select the batch again.');
+        throw new Error('Some selected people have already been emailed, are in a scheduled/sending campaign, joined the app, or could not be checked. Please review the updated dates and select the batch again.');
       }
+      const existingDrafts = candidates.filter(registration => checked[registration.id]?.draft?.status === 'draft');
+      if (existingDrafts.length && !window.confirm(
+        existingDrafts.length + ' selected people also appear in an existing unsent draft.\n\n' +
+        'Create this new small-batch draft? Existing drafts will remain unchanged. Review those drafts before sending so the same people are not emailed twice.\n\n' +
+        'This step creates a draft only; it does not send any email.'
+      )) return;
       const date = new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney' });
       const draft = await campaignsApi.create({
         status: 'draft',
@@ -230,6 +236,7 @@ function RegisteredNotAppMembers() {
       setCreatingDraft(false);
     }
   };
+  const selectedDraftCount = selectedIds.filter(id => contactHistory[id]?.draft?.status === 'draft').length;
   const formatSentDate = (date: string) => new Date(date).toLocaleString('en-AU', {
     timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short',
   });
@@ -267,7 +274,7 @@ function RegisteredNotAppMembers() {
       <div style={{ margin: '18px 0', padding: 18, background: '#F0FDFA', border: '1px solid #99F6E4', borderRadius: 12 }}>
         <strong style={{ color: '#0A2540' }}>Small email batches</strong>
         <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 12px' }}>
-          Choose up to 25 people from this page. Previously emailed people are excluded unless you deliberately choose the follow-up option below. Opted-out records, app members and people in another selected-recipient draft cannot be selected.
+          Choose up to 25 people from this page. Previously emailed people are excluded unless you deliberately choose the follow-up option below. Opted-out records, app members and people in scheduled/sending campaigns cannot be selected. Existing unsent drafts are shown as warnings; they do not lock the tick boxes.
           Automatic registration receipts are shown separately and do not count as a personal follow-up.
         </p>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, marginBottom: 12, padding: 12, background: '#FFFFFF', border: '1px solid #0F766E', borderRadius: 8 }}>
@@ -276,8 +283,8 @@ function RegisteredNotAppMembers() {
           Include previously emailed people for a deliberate follow-up
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select up to 10 on this page</button>
-          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select up to 25 on this page</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select 10 recipients</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select 25 recipients</button>
           <button type="button" style={pagerBtn} disabled={creatingDraft} onClick={() => setSelectedIds([])}>Clear selection</button>
           <button type="button" style={{ ...pagerBtn, background: '#0F766E', color: '#FFFFFF' }}
             disabled={!selectedIds.length || loading || !mailIndex || !!historyError || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
@@ -287,6 +294,9 @@ function RegisteredNotAppMembers() {
         <p style={{ margin: '10px 0 0', fontSize: 13, color: '#475569' }}>Creates a draft only. Review the recipients and email in Campaigns before choosing Send.</p>
         {historyError && <div role="alert" style={errBanner}>{historyError} Selection is disabled until the history check succeeds.</div>}
         {snapshot && !mailIndex && !historyError && <p style={{ fontSize: 13 }}>Checking sent emails and existing drafts…</p>}
+        {selectedDraftCount > 0 && <p role="status" style={{ marginTop: 10, color: '#92400E', fontSize: 13 }}>
+          {selectedDraftCount} selected people also appear in an unsent draft. You can prepare this smaller batch; review the existing draft before sending to avoid duplicate emails.
+        </p>}
         {createdDraftId && <p><Link href={'/admin/campaigns/new?id=' + encodeURIComponent(createdDraftId)}>Open the saved draft →</Link></p>}
       </div>
       {error && <div role="alert" style={errBanner}>{error}</div>}
@@ -330,7 +340,7 @@ function RegisteredNotAppMembers() {
                 </>
                 : <strong>No previous follow-up email recorded</strong>}
               {contactHistory[registration.id]?.draft && <div style={{ marginTop: 6 }}>
-                <Link href={'/admin/campaigns/new?id=' + encodeURIComponent(contactHistory[registration.id].draft!.id)}>Draft prepared — not sent: {contactHistory[registration.id].draft!.name}</Link>
+                <Link href={'/admin/campaigns/new?id=' + encodeURIComponent(contactHistory[registration.id].draft!.id)}>{contactHistory[registration.id].draft!.status === 'draft' ? 'Also in an unsent draft (selection allowed): ' : 'Scheduled or sending campaign: '}{contactHistory[registration.id].draft!.name}</Link>
               </div>}
               {contactHistory[registration.id]?.failed && !contactHistory[registration.id]?.emailed && <div>Previous email attempt failed — no successful send recorded.</div>}
               {contactHistory[registration.id]?.acknowledgementAt && <div style={{ color: '#64748B', marginTop: 6 }}>
