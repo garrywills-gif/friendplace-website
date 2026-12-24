@@ -132,11 +132,20 @@ export async function checkContactHistory(registration: CRMFoundingMember, index
   }
 }
 
-export function canSelectInvitation(registration: CRMFoundingMember, appEmails: Set<string>, history?: ContactHistory, allowPreviouslyEmailed = false): boolean {
+export function invitationBlockReason(registration: CRMFoundingMember, appEmails: Set<string>, history?: ContactHistory, allowPreviouslyEmailed = false): string | null {
   const email = (registration.email || '').trim().toLowerCase();
-  return !!history && !history.error && (!history.emailed || allowPreviouslyEmailed) && !history.draft
-    && !registration.is_reserved
-    && ['registered', 'invited'].includes(registration.status)
-    && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    && !appEmails.has(email);
+  if (registration.status === 'opted_out') return 'Opted out — do not contact.';
+  if (registration.is_reserved) return 'Reserved system record — not a campaign recipient.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Check the registered email address first.';
+  if (appEmails.has(email)) return 'Already an app member.';
+  if (!['registered', 'invited'].includes(registration.status)) return 'Check the app-account link before inviting this person.';
+  if (!history) return 'Checking email history — please wait.';
+  if (history.error) return 'Email history could not be checked. Refresh the comparison to retry.';
+  if (history.draft) return 'Already in a campaign draft — open that draft rather than creating a duplicate.';
+  if (history.emailed && !allowPreviouslyEmailed) return 'Previously emailed — tick “Include previously emailed people for a deliberate follow-up” above to select them.';
+  return null;
+}
+
+export function canSelectInvitation(registration: CRMFoundingMember, appEmails: Set<string>, history?: ContactHistory, allowPreviouslyEmailed = false): boolean {
+  return invitationBlockReason(registration, appEmails, history, allowPreviouslyEmailed) === null;
 }
