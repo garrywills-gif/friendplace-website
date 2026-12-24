@@ -8,7 +8,7 @@ export type ContactHistory = {
   emailed: boolean;
   sentAt: string | null;
   subject: string;
-  draft?: { id: string; name: string };
+  draft?: { id: string; name: string; status: 'draft' | 'scheduled' | 'sending' };
   error?: string;
   failed?: boolean;
   acknowledgementAt?: string;
@@ -16,7 +16,7 @@ export type ContactHistory = {
 type Mark = { at: string | null; subject: string };
 export type CommunicationIndex = {
   sent: Map<string, Mark>;
-  drafts: Map<string, { id: string; name: string }>;
+  drafts: Map<string, { id: string; name: string; status: 'draft' | 'scheduled' | 'sending' }>;
 };
 const emailKey = (email?: string) => 'email:' + (email || '').trim().toLowerCase();
 const idKey = (id: string) => 'id:' + id;
@@ -71,10 +71,10 @@ export async function loadCommunicationIndex(registrations: CRMFoundingMember[] 
   for (const campaign of campaigns) {
     if (['draft', 'scheduled', 'sending'].includes(campaign.status)) {
       for (const id of campaign.audience_filter?.member_ids || []) {
-        const draft = { id: campaign.id, name: campaign.name || 'Campaign draft' };
-        index.drafts.set(idKey(id), draft);
+        const draft: NonNullable<ContactHistory['draft']> = { id: campaign.id, name: campaign.name || 'Campaign draft', status: campaign.status };
+        if (!index.drafts.has(idKey(id)) || draft.status !== 'draft') index.drafts.set(idKey(id), draft);
         const email = registrationEmails.get(id);
-        if (email) index.drafts.set(emailKey(email), draft);
+        if (email && (!index.drafts.has(emailKey(email)) || draft.status !== 'draft')) index.drafts.set(emailKey(email), draft);
       }
     }
   }
@@ -142,7 +142,7 @@ export function invitationBlockReason(registration: CRMFoundingMember, appEmails
   if (!['registered', 'invited'].includes(registration.status)) return 'Check the app-account link before inviting this person.';
   if (!history) return 'Checking email history — please wait.';
   if (history.error) return 'Email history could not be checked. Refresh the comparison to retry.';
-  if (history.draft) return 'Already in a campaign draft — open that draft rather than creating a duplicate.';
+  if (history.draft && history.draft.status !== 'draft') return 'Already in a scheduled or sending campaign — open that campaign first.';
   if (history.emailed && !allowPreviouslyEmailed) return 'Previously emailed — tick “Include previously emailed people for a deliberate follow-up” above to select them.';
   return null;
 }
