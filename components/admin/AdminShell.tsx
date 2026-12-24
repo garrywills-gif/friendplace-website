@@ -62,7 +62,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/admin/crm/founding-members', label: 'Founding Members', icon: '🌟' },
       { href: '/admin/crm-sync', label: 'CRM Status Sync', icon: '🔄' },
-      { href: '/admin/members',              label: 'Members & registrations', icon: '👤' },
+      { href: '/admin/members',              label: 'App members', icon: '👤' },
+      { href: '/admin/registrations',        label: 'Registrations', icon: '📋' },
     ],
   },
   {
