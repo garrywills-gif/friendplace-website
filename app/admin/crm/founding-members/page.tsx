@@ -19,7 +19,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminShell, adminStyles as s } from '@/components/admin/AdminShell';
 import {
   foundingMembersCrmApi,
-  downloadFoundingMembersCsv,
   type CRMFoundingMember,
   type CRMFoundingMembersStats,
   type CRMFoundingMemberStatus,
@@ -56,7 +55,6 @@ const isFoundingRegistration = (r: CRMFoundingMember) =>
 export default function FoundingMembersCRMPage() {
   const [rows, setRows] = useState<CRMFoundingMember[]>([]);
   const [allRegistrations, setAllRegistrations] = useState<CRMFoundingMember[]>([]);
-  const [membershipFilter, setMembershipFilter] = useState<'all' | 'founding'>('all');
   const [stats, setStats] = useState<CRMFoundingMembersStats | null>(null);
   const [filter, setFilter] = useState<'all' | CRMFoundingMemberStatus>('all');
   const [q, setQ] = useState('');
@@ -94,12 +92,10 @@ export default function FoundingMembersCRMPage() {
   }, [filter, q]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setPage(1); setExpandedId(null); }, [filter, q, membershipFilter]);
+  useEffect(() => { setPage(1); setExpandedId(null); }, [filter, q]);
 
   const foundingCount = allRegistrations.filter(isFoundingRegistration).length;
-  const groupRegistrations = allRegistrations.filter(r =>
-    membershipFilter === 'all' ||
-    isFoundingRegistration(r));
+  const groupRegistrations = allRegistrations.filter(isFoundingRegistration);
   const groupStatusCounts: Record<'all' | CRMFoundingMemberStatus, number> = {
     all: groupRegistrations.length,
     registered: groupRegistrations.filter(r => r.status === 'registered').length,
@@ -110,9 +106,9 @@ export default function FoundingMembersCRMPage() {
   // Keep Founding Members together and first in the All view, preserving the
   // API's existing order within each group.
   const visibleRows = useMemo(() => rows
-    .filter(r => membershipFilter === 'all' || isFoundingRegistration(r))
+    .filter(isFoundingRegistration)
     .sort((a, b) => Number(isFoundingRegistration(b)) - Number(isFoundingRegistration(a))),
-    [rows, membershipFilter]);
+    [rows]);
 
   const totalPages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -134,6 +130,7 @@ export default function FoundingMembersCRMPage() {
     try {
       const updated = await foundingMembersCrmApi.update(id, patch);
       setRows(cur => cur.map(r => (r.id === id ? { ...r, ...updated } : r)));
+      setAllRegistrations(cur => cur.map(r => (r.id === id ? { ...r, ...updated } : r)));
       // Refresh stats so the dashboard counters stay live.
       try { setStats(await foundingMembersCrmApi.stats()); } catch { /* non-fatal */ }
       showToast('Saved');
@@ -177,52 +174,22 @@ export default function FoundingMembersCRMPage() {
     : (q ? 'Try clearing the search box to see more results.' : 'Try a different filter to see other registrations.');
 
   return (
-    <AdminShell title="Registrations">
-      {/* Permanent founder and post-founder totals, calculated from actual CRM records. */}
+    <AdminShell title="Founding Members">
       <div style={{ ...totalHeadline, flexDirection: 'column', alignItems: 'stretch', gap: 10, padding: '16px 22px', marginBottom: 14 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 14 }}>
-          {([
-            { label: 'All Members', value: stats?.total, key: 'all' },
-            { label: 'Founding Members', value: foundingCount, key: 'founding' },
-          ] as const).map(item => (
-            <div key={item.key} style={{ minWidth: 0 }}>
-              <div style={totalEyebrow}>{item.label}</div>
-              <div style={{ ...totalNumber, fontSize: 'clamp(28px, 3vw, 48px)' }}>
-                {stats ? item.value : <span style={{ opacity: 0.4 }}>…</span>}
-              </div>
-            </div>
-          ))}
+        <div style={totalEyebrow}>Permanent Founding Members · #0001–#0250</div>
+        <div style={{ ...totalNumber, fontSize: 'clamp(28px, 3vw, 48px)' }}>
+          {stats ? foundingCount : '…'} <span style={{ fontSize: 20, color: '#64748B' }}>/ 250 places</span>
         </div>
         <p style={{ ...introCopy, flex: 'none', maxWidth: 'none', margin: 0, fontSize: 13, lineHeight: 1.4 }}>
-          The first 250 places were reserved for Founding Members. Later registrants have permanent M-numbers.
-          This page tracks all registrations, invitations, status and future email campaigns.
+          Only registrations numbered #0001 to #0250 appear here, whether or not they have joined the app.
+          Later registrations and app accounts are in <Link href="/admin/members">Members &amp; registrations →</Link>.
+          Membership numbers and badges are unchanged.
         </p>
       </div>
-
-      {/* Dashboard cards */}
-      <StatsRow stats={stats} loading={loading && !stats} />
-
-      {/* Membership group filter — independent of invitation status and search. */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 20, marginBottom: 12 }}>
-        {([
-          { key: 'all', label: 'All Members', count: stats?.total },
-          { key: 'founding', label: 'Founding Members', count: foundingCount },
-        ] as const).map(group => {
-          const active = membershipFilter === group.key;
-          return (
-            <button key={group.key} type="button"
-              onClick={() => setMembershipFilter(group.key)}
-              aria-pressed={active}
-              style={{
-                ...s.ghostBtn, padding: '9px 16px', fontWeight: 800,
-                borderColor: active ? '#0F766E' : '#CBD5E1',
-                background: active ? '#0F766E' : '#FFFFFF',
-                color: active ? '#FFFFFF' : '#0A2540',
-              }}>
-              {group.label} {stats ? `(${group.count ?? 0})` : ''}
-            </button>
-          );
-        })}
+      <div style={{ ...statsGrid, marginBottom: 20 }}>
+        <StatCard tone="teal" emoji="🌟" label="Founding registrations" value={stats ? foundingCount : undefined} loading={loading && !stats} />
+        <StatCard tone="teal" emoji="📋" label="CRM marked joined" value={stats ? groupStatusCounts.joined : undefined} loading={loading && !stats} sub="App membership is checked on the Members page" />
+        <StatCard tone="amber" emoji="✉️" label="Opted out" value={stats ? groupStatusCounts.opted_out : undefined} loading={loading && !stats} />
       </div>
 
       {/* Filter + search bar */}
@@ -273,10 +240,18 @@ export default function FoundingMembersCRMPage() {
           type="button"
           onClick={async () => {
             try {
-              await downloadFoundingMembersCsv({
-                status: filter === 'all' ? undefined : filter,
-                q: q || undefined,
-              });
+              // Export exactly the founder-only rows shown by the current filters.
+              const cell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+              const csv = [
+                ['Founding number', 'First name', 'Last name', 'Email', 'CRM status', 'Registered', 'Tags'],
+                ...visibleRows.map(row => [row.founder_number, row.first_name, row.last_name, row.email, row.status, row.created_at, (row.tags || []).join('; ')]),
+              ].map(line => line.map(cell).join(',')).join('\r\n');
+              const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }));
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = 'friendplace-founding-members.csv';
+              link.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
               showToast('CSV downloaded');
             } catch (e: any) {
               showToast(e?.message || 'CSV export failed');
