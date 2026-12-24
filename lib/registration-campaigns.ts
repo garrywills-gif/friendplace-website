@@ -2,6 +2,7 @@ import { API_BASE } from './api-base';
 import { getToken, clearAuth } from './cms-auth';
 import { campaignsApi, foundingMembersCrmApi, type CRMFoundingMember } from './cms-api';
 import { inboxApi } from './inbox-api';
+import { fetchWithRetry } from './fetch-retry';
 
 export type ContactHistory = {
   emailed: boolean;
@@ -33,7 +34,7 @@ function record(index: Map<string, Mark>, keys: string[], mark: Mark) {
 }
 async function getJson(path: string) {
   const token = getToken();
-  const response = await fetch(API_BASE + '/api/cms' + path, {
+  const response = await fetchWithRetry(API_BASE + '/api/cms' + path, {
     headers: token ? { Authorization: 'Bearer ' + token } : {},
     cache: 'no-store',
   });
@@ -48,14 +49,14 @@ export async function loadCommunicationIndex(registrations: CRMFoundingMember[] 
   const [active, archived, inbox] = await Promise.all([
     campaignsApi.list(),
     getJson('/campaigns?archived=true'),
-    inboxApi.listSent({ limit: 5000 }),
+    inboxApi.listSent({ limit: 200 }),
   ]);
   for (const list of [active, archived]) {
     if (!Array.isArray(list.rows) || (Number.isFinite(list.count) && list.count > list.rows.length)) {
       throw new Error('Campaign history is incomplete. Please refresh before creating a batch.');
     }
   }
-  if (!Array.isArray(inbox.rows) || inbox.count > inbox.rows.length || inbox.rows.length >= 5000) {
+  if (!Array.isArray(inbox.rows) || inbox.count > inbox.rows.length || inbox.rows.length >= 200) {
     throw new Error('Sent Inbox history is incomplete. Please check it before creating a batch.');
   }
   const index: CommunicationIndex = { sent: new Map(), drafts: new Map() };
