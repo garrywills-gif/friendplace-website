@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { loadCommunicationIndex, checkContactHistory, canSelectInvitation, type ContactHistory, type CommunicationIndex } from '@/lib/registration-campaigns';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { cmsApi, foundingMembersCrmApi, type MemberRow, type CRMFoundingMember } from '@/lib/cms-api';
+import { cmsApi, foundingMembersCrmApi, campaignsApi, type MemberRow, type CRMFoundingMember } from '@/lib/cms-api';
 
 const PAGE_SIZE = 25;
 
@@ -25,6 +27,14 @@ function registrationAppState(registration: CRMFoundingMember, appEmails: Set<st
 }
 
 function RegisteredNotAppMembers() {
+  const router = useRouter();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [mailIndex, setMailIndex] = useState<CommunicationIndex | null>(null);
+  const [contactHistory, setContactHistory] = useState<Record<string, ContactHistory>>({});
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const [createdDraftId, setCreatedDraftId] = useState<string | null>(null);
+  const creationLock = useRef(false);
   const [snapshot, setSnapshot] = useState<{ registrations: CRMFoundingMember[]; emails: Set<string>; appCount: number; checkedAt: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +50,9 @@ function RegisteredNotAppMembers() {
     setError(null);
     // Hide the old result if a fresh comparison fails.
     setSnapshot(null);
+    setMailIndex(null);
+    setContactHistory({});
+    setHistoryError(null);
     try {
       const appAccounts: MemberRow[] = [];
       const seen = new Set<string>();
@@ -61,9 +74,12 @@ function RegisteredNotAppMembers() {
         throw new Error('The registration list is incomplete. Please use CRM Status Sync to review it.');
       }
       const emails = new Set(appAccounts.map(member => normaliseEmail(member.email)).filter(Boolean));
-      if (requestId === request.current) setSnapshot({ registrations: registrations.rows, emails, appCount: appAccounts.length, checkedAt: new Date().toISOString() });
+      const result = { registrations: registrations.rows, emails, appCount: appAccounts.length, checkedAt: new Date().toISOString() };
+      if (requestId === request.current) setSnapshot(result);
+      return result;
     } catch (err: any) {
       if (requestId === request.current) setError(err?.message || 'Could not compare registrations with app accounts.');
+      return null;
     } finally {
       if (requestId === request.current) setLoading(false);
     }
@@ -71,6 +87,7 @@ function RegisteredNotAppMembers() {
 
   useEffect(() => { void refresh(); return () => { request.current += 1; }; }, [refresh]);
   useEffect(() => { setPage(1); }, [query, foundersOnly, registrationView]);
+  useEffect(() => { setSelectedIds([]); setCreatedDraftId(null); }, [query, foundersOnly, registrationView, page]);
 
   const classified = (snapshot?.registrations || []).map(registration => ({
     registration, state: registrationAppState(registration, snapshot!.emails),
@@ -87,6 +104,127 @@ function RegisteredNotAppMembers() {
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const visibleKey = visible.map(registration => registration.id).join('|');
+
+  useEffect(() => {
+    if (!snapshot) return;
+    let cancelled = false;
+    loadCommunicationIndex(snapshot.registrations)
+      .then(index => { if (!cancelled) { setMailIndex(index); setHistoryError(null); } })
+      .catch(error => { if (!cancelled) setHistoryError(error?.message || 'Email history is unavailable.'); });
+    return () => { cancelled = true; };
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (!snapshot || !mailIndex) return;
+    let cancelled = false;
+    const missing = visible.filter(registration => !contactHistory[registration.id]);
+    (async () => {
+      for (let offset = 0; offset < missing.length; offset += 4) {
+        const results = await Promise.all(missing.slice(offset, offset + 4).map(async registration => ({
+          id: registration.id, history: await checkContactHistory(registration, mailIndex),
+        })));
+        if (cancelled) return;
+        setContactHistory(current => ({ ...current, ...Object.fromEntries(results.map(result => [result.id, result.history])) }));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [snapshot, mailIndex, visibleKey]);
+
+  const eligible = (registration: CRMFoundingMember) => !!snapshot && !loading && !creatingDraft
+    && canSelectInvitation(registration, snapshot.emails, contactHistory[registration.id]);
+
+  const selectBatch = (limit: number) => {
+    const emails = new Set<string>();
+    const ids: string[] = [];
+    for (const registration of visible) {
+      const email = normaliseEmail(registration.email);
+      if (!eligible(registration) || emails.has(email)) continue;
+      emails.add(email);
+      ids.push(registration.id);
+      if (ids.length >= limit) break;
+    }
+    setSelectedIds(ids);
+  };
+  const toggleSelected = (registration: CRMFoundingMember) => {
+    if (!eligible(registration)) return;
+    setSelectedIds(current => {
+      if (current.includes(registration.id)) return current.filter(id => id !== registration.id);
+      if (current.length >= 25) return current;
+      const duplicate = snapshot?.registrations.some(row =>
+        current.includes(row.id) && normaliseEmail(row.email) === normaliseEmail(registration.email));
+      return duplicate ? current : [...current, registration.id];
+    });
+  };
+  const createBatchDraft = async () => {
+    if (creationLock.current || !selectedIds.length || selectedIds.length > 25) return;
+    creationLock.current = true;
+    setCreatingDraft(true);
+    setError(null);
+    const requested = [...selectedIds];
+    try {
+      // Check again immediately before creating the locked draft.
+      const fresh = await refresh();
+      if (!fresh) throw new Error('The membership comparison could not be refreshed.');
+      const index = await loadCommunicationIndex(fresh.registrations);
+      const candidates = fresh.registrations.filter(registration => requested.includes(registration.id));
+      const checked: Record<string, ContactHistory> = {};
+      for (let offset = 0; offset < candidates.length; offset += 4) {
+        await Promise.all(candidates.slice(offset, offset + 4).map(async registration => {
+          checked[registration.id] = await checkContactHistory(registration, index);
+        }));
+      }
+      setMailIndex(index);
+      setContactHistory(checked);
+      const emails = new Set<string>();
+      const ids = candidates.filter(registration => {
+        const email = normaliseEmail(registration.email);
+        if (!canSelectInvitation(registration, fresh.emails, checked[registration.id]) || emails.has(email)) return false;
+        emails.add(email);
+        return true;
+      }).map(registration => registration.id);
+      if (ids.length !== requested.length) {
+        setSelectedIds([]);
+        throw new Error('Some selected people have already been emailed, are in another draft, joined the app, or could not be checked. Please review the updated dates and select the batch again.');
+      }
+      const date = new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney' });
+      const draft = await campaignsApi.create({
+        status: 'draft',
+        name: 'App invitation — ' + ids.length + ' registrations — ' + date,
+        template: 'announcement',
+        subject: 'Your FriendPlace invitation 🦋',
+        title: 'FriendPlace is ready for you',
+        greeting: 'Hi [Contact name],',
+        body_md: 'You registered your interest in FriendPlace, and we would love to welcome you into the app.\n\nCome meet the community, explore the groups or say hello in the FP Café. FriendPlace is free for individual members — friendship, not dating.\n\nUse the same email address you registered with to keep your FriendPlace member number.\n\nNeed a hand getting started? Reply to this email and we will help.',
+        companion: 'garry',
+        cta_label: 'Download FriendPlace',
+        cta_url: 'https://www.friendplace.com.au/#download',
+        include_app_links: true,
+        show_founder_badge: false,
+        counts_as_invitation: true,
+        audience_filter: {
+          audience_kind: 'selected_members',
+          member_ids: ids,
+          statuses: ['registered', 'invited'],
+          exclude_reserved: true,
+          exclude_opted_out: true,
+        },
+      });
+      setCreatedDraftId(draft.id);
+      setSelectedIds([]);
+      await campaignsApi.previewAudience(draft.id);
+      router.push('/admin/campaigns/new?id=' + encodeURIComponent(draft.id));
+    } catch (error: any) {
+      setError(error?.message || 'Could not create the campaign draft.');
+    } finally {
+      creationLock.current = false;
+      setCreatingDraft(false);
+    }
+  };
+  const formatSentDate = (date: string) => new Date(date).toLocaleString('en-AU', {
+    timeZone: 'Australia/Sydney', dateStyle: 'medium', timeStyle: 'short',
+  });
 
   return (
     <section aria-label="Website registrations and app account comparison">
@@ -118,6 +256,26 @@ function RegisteredNotAppMembers() {
           <input type="checkbox" checked={foundersOnly} onChange={event => setFoundersOnly(event.target.checked)} /> Founding Members only
         </label>
       </div>
+      <div style={{ margin: '18px 0', padding: 18, background: '#F0FDFA', border: '1px solid #99F6E4', borderRadius: 12 }}>
+        <strong style={{ color: '#0A2540' }}>Small email batches</strong>
+        <p style={{ fontSize: 13, color: '#475569', margin: '6px 0 12px' }}>
+          Choose up to 25 people from this page. Previously emailed people, opted-out records, app members and people in another selected-recipient draft cannot be selected.
+          Automatic registration receipts are shown separately and do not count as a personal follow-up.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(10)}>Select up to 10 on this page</button>
+          <button type="button" style={pagerBtn} disabled={!mailIndex || loading || creatingDraft || !!createdDraftId} onClick={() => selectBatch(25)}>Select up to 25 on this page</button>
+          <button type="button" style={pagerBtn} disabled={creatingDraft} onClick={() => setSelectedIds([])}>Clear selection</button>
+          <button type="button" style={{ ...pagerBtn, background: '#0F766E', color: '#FFFFFF' }}
+            disabled={!selectedIds.length || creatingDraft || !!createdDraftId} onClick={() => void createBatchDraft()}>
+            {creatingDraft ? 'Checking dates and creating draft…' : `Create draft campaign (${selectedIds.length})`}
+          </button>
+        </div>
+        <p style={{ margin: '10px 0 0', fontSize: 13, color: '#475569' }}>Creates a draft only. Review the recipients and email in Campaigns before choosing Send.</p>
+        {historyError && <div role="alert" style={errBanner}>{historyError} Selection is disabled until the history check succeeds.</div>}
+        {snapshot && !mailIndex && !historyError && <p style={{ fontSize: 13 }}>Checking sent emails and existing drafts…</p>}
+        {createdDraftId && <p><Link href={'/admin/campaigns/new?id=' + encodeURIComponent(createdDraftId)}>Open the saved draft →</Link></p>}
+      </div>
       {error && <div role="alert" style={errBanner}>{error}</div>}
       {loading && <p style={metaBar}>Comparing the complete app and website lists…</p>}
       {snapshot && <p style={metaBar}>{filtered.length} registration{filtered.length === 1 ? '' : 's'} {registrationView === 'review' ? 'need their details checked' : registrationView === 'all' ? 'on the website list' : 'without a matching app account'}.</p>}
@@ -125,7 +283,12 @@ function RegisteredNotAppMembers() {
         {visible.map(registration => {
           const founder = typeof registration.founder_number === 'number' && registration.founder_number >= 1 && registration.founder_number <= 250;
           return <article key={registration.id} style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 18, overflowWrap: 'anywhere' }}>
-            <strong style={{ color: '#0A2540' }}>{[registration.first_name, registration.last_name].filter(Boolean).join(' ') || 'Website registration'}</strong>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              <input type="checkbox" aria-label={'Select ' + (registration.first_name || registration.email || 'registration')}
+                checked={selectedIds.includes(registration.id)} disabled={!eligible(registration) || !!createdDraftId}
+                onChange={() => toggleSelected(registration)} />
+              <strong style={{ color: '#0A2540' }}>{[registration.first_name, registration.last_name].filter(Boolean).join(' ') || 'Website registration'}</strong>
+            </label>
             {founder && <span style={{ marginLeft: 12, color: '#0F766E', fontWeight: 700 }}>🌟 Founding Member #{String(registration.founder_number).padStart(4, '0')}</span>}
             {!founder && registration.member_number_display && <span style={{ marginLeft: 12, color: '#64748B' }}>{registration.member_number_display}</span>}
             <div style={{ color: '#475569', marginTop: 6 }}>{registration.email || 'Email missing'}</div>
@@ -138,6 +301,23 @@ function RegisteredNotAppMembers() {
                   : registration.status === 'joined'
                     ? 'CRM says Joined, but this email has no matching app account. Check whether they joined with another email.'
                     : 'No app account found at this email. They may still have joined using a different address.'}</div>
+            <div style={{ marginTop: 10, padding: '8px 12px', background: '#F8FAFC', borderRadius: 8, fontSize: 13 }}>
+              {!contactHistory[registration.id] ? (historyError ? 'Email history unavailable — cannot select.' : 'Checking email history…')
+                : contactHistory[registration.id].error ? 'Email history unavailable — cannot select.'
+                : contactHistory[registration.id].emailed ? <>
+                  <strong style={{ color: '#0F766E' }}>✉️ Emailed</strong>
+                  {' · '}{contactHistory[registration.id].sentAt ? formatSentDate(contactHistory[registration.id].sentAt!) + ' (Sydney)' : 'Sent date unavailable'}
+                  {contactHistory[registration.id].subject && <div>{contactHistory[registration.id].subject}</div>}
+                </>
+                : <strong>No previous follow-up email recorded</strong>}
+              {contactHistory[registration.id]?.draft && <div style={{ marginTop: 6 }}>
+                <Link href={'/admin/campaigns/new?id=' + encodeURIComponent(contactHistory[registration.id].draft!.id)}>Draft prepared — not sent: {contactHistory[registration.id].draft!.name}</Link>
+              </div>}
+              {contactHistory[registration.id]?.failed && !contactHistory[registration.id]?.emailed && <div>Previous email attempt failed — no successful send recorded.</div>}
+              {contactHistory[registration.id]?.acknowledgementAt && <div style={{ color: '#64748B', marginTop: 6 }}>
+                Registration receipt: {formatSentDate(contactHistory[registration.id].acknowledgementAt!)} (Sydney)
+              </div>}
+            </div>
             {registration.status === 'opted_out' && <div style={{ color: '#B91C1C', fontWeight: 700, fontSize: 13, marginTop: 6 }}>Opted out — do not contact.</div>}
           </article>;
         })}
