@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { cmsApi, type EventSubmissionRow } from '@/lib/cms-api';
+import { resolveReviewedEventAlerts } from '@/lib/event-submission-bridge';
 import { AdminShell } from '@/components/admin/AdminShell';
 
 /**
@@ -48,6 +49,11 @@ export default function EventSubmissionsPage() {
     setBusyId(sub.id);
     try {
       const res = await cmsApi.approveEventSubmission(sub.id);
+      try {
+        await resolveReviewedEventAlerts([{ id: sub.id, status: 'approved' }]);
+      } catch {
+        alert('The draft was created, but its Bridge alert could not be closed yet. The Bridge will retry when opened.');
+      }
       flash('Approved — draft created. Edit and publish when ready.');
       await load();
       // Kick admin over to the newly created event editor.
@@ -62,6 +68,11 @@ export default function EventSubmissionsPage() {
     setBusyId(rejectFor.id);
     try {
       await cmsApi.rejectEventSubmission(rejectFor.id, rejectReason.trim() || undefined);
+      try {
+        await resolveReviewedEventAlerts([{ id: rejectFor.id, status: 'rejected' }]);
+      } catch {
+        alert('The submission was rejected, but its Bridge alert could not be closed yet. The Bridge will retry when opened.');
+      }
       flash('Rejected — submitter has been emailed.');
       setRejectFor(null);
       setRejectReason('');
