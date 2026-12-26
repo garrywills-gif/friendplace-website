@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { AdminShell, adminStyles as s } from '@/components/admin/AdminShell';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { MediaPicker } from '@/components/admin/MediaPicker';
+import { prepareEventCoverImage } from '@/lib/event-cover-media';
 import { cmsApi, type EventRow, type EventSponsor, type EventRsvp } from '@/lib/cms-api';
 
 const AU_TZS = [
@@ -68,9 +69,10 @@ export default function EventEditorPage() {
     if (!event) return null;
     setSaving(true);
     try {
+      const coverImage = await prepareEventCoverImage(event.cover_image_url, event.id);
       const patch: Partial<EventRow> = {
         title: event.title, description: event.description, body_html: event.body_html,
-        cover_image_url: event.cover_image_url, starts_at: event.starts_at, ends_at: event.ends_at,
+        cover_image_url: coverImage, starts_at: event.starts_at, ends_at: event.ends_at,
         timezone: event.timezone, is_online: event.is_online,
         venue_name: event.venue_name, venue_address: event.venue_address, venue_url: event.venue_url,
         meeting_url: event.meeting_url, capacity: event.capacity, rsvp_deadline_at: event.rsvp_deadline_at,
