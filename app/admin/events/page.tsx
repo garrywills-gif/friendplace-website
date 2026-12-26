@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AdminShell, adminStyles as s } from '@/components/admin/AdminShell';
 import { LocalEventsTabs } from '@/components/admin/LocalEventsTabs';
+import { hasInlineEventCover, repairPublishedEventCover } from '@/lib/event-cover-media';
 import { cmsApi, type EventRow } from '@/lib/cms-api';
 
 function EventsListInner() {
@@ -14,6 +15,7 @@ function EventsListInner() {
   const [items, setItems] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [repairingCovers, setRepairingCovers] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = async () => {
@@ -37,6 +39,20 @@ function EventsListInner() {
     return () => { cancelled = true; };
   }, [shouldCreate, router]);
 
+  const repairCovers = async () => {
+    if (repairingCovers) return;
+    setRepairingCovers(true);
+    try {
+      let repaired = 0;
+      for (const event of items.filter(item => item.status === 'published' && hasInlineEventCover(item.cover_image_url))) {
+        if (await repairPublishedEventCover(event.id)) repaired += 1;
+      }
+      setToast(repaired + ' event cover photo' + (repaired === 1 ? '' : 's') + ' repaired for the app.');
+    } catch (error: any) {
+      setToast(error?.message || 'Could not repair the event photos. The original covers have been kept.');
+    } finally { await load(); setRepairingCovers(false); }
+  };
+
   const createNew = async () => {
     setCreating(true);
     try { const c = await cmsApi.createEvent(); router.push(`/admin/events/${c.id}`); }
@@ -57,6 +73,14 @@ function EventsListInner() {
   return (
     <AdminShell title="Events">
       <LocalEventsTabs active="hosted" />
+      {items.some(event => event.status === 'published' && hasInlineEventCover(event.cover_image_url)) && (
+        <div role="status" style={{ ...s.card, marginBottom: 20 }}>
+          <p style={{ marginTop: 0 }}>Some submitted photos need to be stored as image files so they display in the app.</p>
+          <button type="button" style={s.primaryBtn} disabled={repairingCovers} onClick={() => void repairCovers()}>
+            {repairingCovers ? 'Repairing event photos…' : 'Repair app cover photos'}
+          </button>
+        </div>
+      )}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: -12, marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
         <p style={{ color: '#475569', fontSize: 16, maxWidth: 640, margin: 0 }}>
           Coffee lounges, walking groups, workshops — the moments where friendship happens. Draft, preview, publish, and manage RSVPs from one place.
