@@ -42,7 +42,7 @@ export function LocalEventsTabs({ active }: { active: 'member' | 'hosted' }) {
           border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: busy ? 'default' : 'pointer',
           fontSize: 14, fontWeight: 800, color: '#0A2540',
         }}>
-          <span>“Hosted by FriendPlace” section</span>
+          <span>“Hosted by FriendPlace” section <span style={{ fontSize: 12, fontWeight: 500 }}>(shows published events in the app)</span></span>
           <span style={{
             padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 900,
             background: enabled ? '#0D9488' : '#E2E8F0', color: enabled ? '#FFFFFF' : '#475569',
