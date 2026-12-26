@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AdminShell, adminStyles as s } from '@/components/admin/AdminShell';
+import { LocalEventsTabs } from '@/components/admin/LocalEventsTabs';
 import { cmsApi, type EventRow } from '@/lib/cms-api';
 
 function EventsListInner() {
@@ -55,6 +56,7 @@ function EventsListInner() {
 
   return (
     <AdminShell title="Events">
+      <LocalEventsTabs active="hosted" />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: -12, marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
         <p style={{ color: '#475569', fontSize: 16, maxWidth: 640, margin: 0 }}>
           Coffee lounges, walking groups, workshops — the moments where friendship happens. Draft, preview, publish, and manage RSVPs from one place.
