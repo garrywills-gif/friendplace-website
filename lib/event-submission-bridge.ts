@@ -1,7 +1,7 @@
 import { mcgsApi } from './mcgs-api';
 
 type ReviewedSubmission = { id: string; status: string };
-const OPEN_STATUSES = ['NEW', 'SEEN', 'OPEN', 'IN_REVIEW', 'SNOOZED', 'ESCALATED'];
+const OPEN_STATUSES = ['NEW', 'SEEN', 'IN_REVIEW', 'SNOOZED', 'ESCALATED'];
 
 // Match the stable submission ID, never an event title or a general
 // event-moderation case. Publishing the resulting event is a separate action.
@@ -11,7 +11,7 @@ export async function resolveReviewedEventAlerts(submissions: ReviewedSubmission
     .map(submission => ['event_submission:' + submission.id, submission]));
   if (!reviewed.size) return 0;
   const result = await mcgsApi.listCases({
-    limit: 500, status: OPEN_STATUSES, producer: ['event_submission'],
+    limit: 100, status: OPEN_STATUSES, producer: ['event_submission'],
   });
   if (!Array.isArray(result.items)) throw new Error('Event alerts could not be checked.');
   let resolved = 0;
