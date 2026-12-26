@@ -24,6 +24,7 @@ import { mcgsApi, subscribeToBridge, type BridgeSummary, type BridgeCategoryTile
 import { cmsApi, pendingGroupsApi, repliesApi } from '@/lib/cms-api';
 import { enquiriesBadgeApi } from '@/lib/enquiries-badge-api';
 import { inboxApi } from '@/lib/inbox-api';
+import { resolveReviewedEventAlerts } from '@/lib/event-submission-bridge';
 import { ENQUIRY_HANDLED_EVENT } from '@/lib/enquiry-handled';
 
 // Glyph + subtle accent per tile — kept minimal so numbers dominate.
@@ -61,6 +62,7 @@ type QueueState = { count: number | null; error: boolean };
 export function BridgeCategoryTiles() {
   const [summary, setSummary] = useState<BridgeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [eventSyncError, setEventSyncError] = useState<string | null>(null);
   const [queues, setQueues] = useState<Record<string, QueueState>>({});
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -74,6 +76,15 @@ export function BridgeCategoryTiles() {
     const load = async () => {
       if (running) return;
       running = true;
+      // Repair older alerts too, including decisions made before this sync existed.
+      // Do this before reading the summary so completed reviews stop counting.
+      try {
+        const submissions = await cmsApi.listEventSubmissions();
+        await resolveReviewedEventAlerts(submissions.items);
+        if (!cancelled) setEventSyncError(null);
+      } catch {
+        if (!cancelled) setEventSyncError('Completed event reviews could not be synced with the Bridge. Their alerts may still appear; we will retry automatically.');
+      }
       await Promise.all([
         (async () => {
           try {
@@ -168,6 +179,7 @@ export function BridgeCategoryTiles() {
             </div>
           )}
           {error && <div role="status" style={errorNote}>{error}</div>}
+          {eventSyncError && <div role="status" style={errorNote}>{eventSyncError}</div>}
           {DIRECT_QUEUES.some(queue => queues[queue.key]?.error) && (
             <div role="status" style={errorNote}>Some queue counts are unavailable. Open the queue to check; we will retry automatically.</div>
           )}
