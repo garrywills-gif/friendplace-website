@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { askGeorge, speakText, transcribeAudio, type GeorgeStreamEvent } from '@/lib/mcgs-api';
+import { mcgsApi } from '@/lib/mcgs-api';
+import { draftTicketReply, isTicketDraftRequest } from '@/lib/ticket-drafting';
 import { cmsApi } from '@/lib/cms-api';
 import { useVoiceRecorder } from '@/lib/use-voice-recorder';
 import { useGeorgeSession, type GeorgeTurn } from '@/lib/george-session';
@@ -306,6 +308,38 @@ export function AskGeorgeSheet({ open, initialMessage, initialContext, onClose }
     return !!previousUserTurn && /\b(today|since midnight|so far today|this morning)\b/i.test(previousUserTurn.content);
   }
 
+  async function answerTicketDraftRequest() {
+    const finish = (content: string, preview?: ActionPreviewPayload) => {
+      setTurns(prev => prev.map((turn, index) => index === prev.length - 1 && turn.role === 'george'
+        ? { ...turn, content, streaming: false, failed: false, previews: preview ? [preview] : [] }
+        : turn));
+    };
+    try {
+      const path = window.location.pathname;
+      const selected = /^\/admin\/support\/ticket\/([^/]+)$/.exec(path);
+      let record;
+      if (selected) {
+        record = await mcgsApi.getCase(decodeURIComponent(selected[1]));
+      } else {
+        const result = await mcgsApi.listCases({
+          limit: 100, status: ['NEW', 'SEEN', 'IN_REVIEW', 'SNOOZED', 'ESCALATED'], producer: ['support_ticket'],
+        });
+        const tickets = result.items.filter(item => item.case_key.startsWith('support_ticket:'));
+        if (tickets.length !== 1 || result.count > result.items.length) {
+          finish('Yes — I can draft ticket replies for you to review before sending. Open a support ticket and choose “Draft response with George”, or ask me to draft while you are viewing it.'
+            + (tickets.length ? '\n\n' + tickets.slice(0, 8).map(item =>
+              '- [' + item.subject.replace(/[\[\]]/g, '') + '](/admin/support/ticket/' + encodeURIComponent(item.id) + ')').join('\n') : ''));
+          return;
+        }
+        record = tickets[0];
+      }
+      const preview = await draftTicketReply(record);
+      finish('I’ve prepared a draft for this ticket. Review or edit it below; nothing sends until you choose Send reply.', preview);
+    } catch (error) {
+      finish('I can draft ticket replies, but I could not prepare this one just now. ' + ((error as Error).message || 'Please try again from the ticket page.'));
+    } finally { setBusy(false); }
+  }
+
   function send(message: string, surfaceContext?: Record<string, unknown> | null) {
     const trimmed = message.trim();
     if (!trimmed || busy) return;
@@ -322,6 +356,11 @@ export function AskGeorgeSheet({ open, initialMessage, initialContext, onClose }
       { role: 'user', content: trimmed },
       { role: 'george', content: '', streaming: true },
     ]);
+
+    if (isTicketDraftRequest(trimmed, /^\/admin\/support\/ticket\/[^/]+$/.test(window.location.pathname))) {
+      void answerTicketDraftRequest();
+      return;
+    }
 
     if (isGenuineAppJoinsTodayQuestion(trimmed)) {
       void answerGenuineAppJoinsToday();
