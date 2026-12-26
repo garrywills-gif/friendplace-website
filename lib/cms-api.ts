@@ -194,6 +194,12 @@ export const cmsApi = {
     req<{ ok: true; event_id: string; event_slug: string }>('POST', `/cms/event-submissions/${id}/approve`, {}),
   rejectEventSubmission: (id: string, reason?: string) =>
     req<{ ok: true }>('POST', `/cms/event-submissions/${id}/reject`, reason ? { reason } : {}),
+  requestEventSubmissionChanges: (id: string, note: string) =>
+    req<{ ok: true; email: EventSubmissionEmail }>('POST', `/cms/event-submissions/${id}/request-changes`, { note }),
+  listEventSubmissionEmails: (id: string) =>
+    req<{ items: EventSubmissionEmail[]; count: number; published_notified_at: string | null }>('GET', `/cms/event-submissions/${id}/emails`),
+  resendEventSubmissionEmail: (id: string, emailId: string) =>
+    req<{ ok: boolean; email: EventSubmissionEmail }>('POST', `/cms/event-submissions/${id}/emails/${emailId}/resend`, {}),
   // RSVPs
   listRsvps: (eventId: string) => req<{ items: EventRsvp[]; counts: { going: number; waitlist: number }; capacity: number | null }>('GET', `/cms/events/${eventId}/rsvps`),
   addRsvp: (eventId: string, data: Partial<EventRsvp>) => req<EventRsvp>('POST', `/cms/events/${eventId}/rsvps`, data),
@@ -669,6 +675,20 @@ export type PublicEventSubmission = {
   agreed_to_review: boolean;
 };
 
+export type EventSubmissionEmail = {
+  id: string;
+  kind: 'submission_ack' | 'changes_requested' | 'rejected' | 'published';
+  to: string;
+  subject: string;
+  status: 'sent' | 'failed';
+  message_id?: string | null;
+  error?: string | null;
+  sent_at: string;
+  triggered_by?: string;
+  context?: { note?: string; event_url?: string; event_id?: string };
+  resend_of?: string | null;
+};
+
 export type EventSubmissionRow = {
   id: string;
   submission_ref: string;
@@ -687,7 +707,7 @@ export type EventSubmissionRow = {
   cost_display?: string | null;
   accessibility_info?: string | null;
   cover_image_base64?: string | null;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'changes_requested';
   reviewer_notes?: string | null;
   resulting_event_id?: string | null;
   created_at: string;

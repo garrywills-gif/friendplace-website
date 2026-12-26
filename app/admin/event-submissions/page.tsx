@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { cmsApi, type EventSubmissionRow } from '@/lib/cms-api';
+import { cmsApi, type EventSubmissionRow, type EventSubmissionEmail } from '@/lib/cms-api';
 import { resolveReviewedEventAlerts } from '@/lib/event-submission-bridge';
 import { AdminShell } from '@/components/admin/AdminShell';
 
@@ -21,11 +21,17 @@ import { AdminShell } from '@/components/admin/AdminShell';
 export default function EventSubmissionsPage() {
   const [items, setItems] = useState<EventSubmissionRow[]>([]);
   const [counts, setCounts] = useState<{ pending: number; approved: number; rejected: number }>({ pending: 0, approved: 0, rejected: 0 });
-  const [tab, setTab] = useState<'pending' | 'approved' | 'rejected' | 'all'>('pending');
+  const [tab, setTab] = useState<'pending' | 'approved' | 'rejected' | 'changes_requested' | 'all'>('pending');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectFor, setRejectFor] = useState<EventSubmissionRow | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [changesFor, setChangesFor] = useState<EventSubmissionRow | null>(null);
+  const [changesNote, setChangesNote] = useState('');
+  const [historyFor, setHistoryFor] = useState<EventSubmissionRow | null>(null);
+  const [history, setHistory] = useState<EventSubmissionEmail[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -82,6 +88,42 @@ export default function EventSubmissionsPage() {
     } finally { setBusyId(null); }
   };
 
+  const openHistory = async (sub: EventSubmissionRow) => {
+    setHistoryFor(sub);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const result = await cmsApi.listEventSubmissionEmails(sub.id);
+      setHistory(result.items || []);
+    } catch (e: any) {
+      setHistoryError(e?.message || 'Could not load email history.');
+    } finally { setHistoryLoading(false); }
+  };
+
+  const resend = async (email: EventSubmissionEmail) => {
+    if (!historyFor || !confirm(`Resend "${email.subject}" to the organiser's current email address? This will send a real email.`)) return;
+    setBusyId(email.id);
+    try {
+      const result = await cmsApi.resendEventSubmissionEmail(historyFor.id, email.id);
+      await openHistory(historyFor);
+      flash(result.ok ? 'Email resend accepted.' : 'Email resend failed — see history.');
+    } catch (e: any) { flash(`Resend failed: ${e?.message || 'unknown'}`); }
+    finally { setBusyId(null); }
+  };
+
+  const requestChanges = async () => {
+    if (!changesFor || !changesNote.trim()) return;
+    setBusyId(changesFor.id);
+    try {
+      await cmsApi.requestEventSubmissionChanges(changesFor.id, changesNote.trim());
+      flash('Changes requested — organiser email recorded.');
+      setChangesFor(null);
+      setChangesNote('');
+      await load();
+    } catch (e: any) { flash(`Request failed: ${e?.message || 'unknown'}`); }
+    finally { setBusyId(null); }
+  };
+
   return (
     <AdminShell title="Event submissions">
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
@@ -89,6 +131,7 @@ export default function EventSubmissionsPage() {
           { key: 'pending', label: `Pending (${counts.pending})` },
           { key: 'approved', label: `Approved (${counts.approved})` },
           { key: 'rejected', label: `Rejected (${counts.rejected})` },
+          { key: 'changes_requested', label: 'Changes requested' },
           { key: 'all', label: 'All' },
         ] as const).map((t) => (
           <button
@@ -156,11 +199,11 @@ export default function EventSubmissionsPage() {
                 )}
                 {sub.reviewer_notes && (
                   <div style={{ marginTop: 8, padding: 10, background: '#FEF2F2', borderLeft: '3px solid #FCA5A5', borderRadius: 6, fontSize: 13, color: '#7F1D1D' }}>
-                    <strong>Rejection reason: </strong>{sub.reviewer_notes}
+                    <strong>{sub.status === 'changes_requested' ? 'Changes requested' : 'Rejection reason'}: </strong>{sub.reviewer_notes}
                   </div>
                 )}
 
-                {sub.status === 'pending' && (
+                {(sub.status === 'pending' || sub.status === 'changes_requested') && (
                   <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
                     <button
                       onClick={() => approve(sub)}
@@ -168,6 +211,10 @@ export default function EventSubmissionsPage() {
                       style={{ padding: '10px 16px', borderRadius: 10, border: 'none', background: busyId === sub.id ? '#94A3B8' : '#0A2540', color: '#FFF', fontWeight: 800, cursor: busyId === sub.id ? 'default' : 'pointer', fontSize: 14 }}
                     >
                       Approve → draft
+                    </button>
+                    <button onClick={() => { setChangesFor(sub); setChangesNote(''); }} disabled={busyId === sub.id}
+                      style={{ padding: '10px 16px', borderRadius: 10, border: '1px solid #0F766E', background: '#F0FDFA', color: '#0F766E', fontWeight: 800, cursor: 'pointer', fontSize: 14 }}>
+                      Request changes
                     </button>
                     <button
                       onClick={() => setRejectFor(sub)}
@@ -178,6 +225,9 @@ export default function EventSubmissionsPage() {
                     </button>
                   </div>
                 )}
+                <div style={{ marginTop: 14 }}>
+                  <button onClick={() => openHistory(sub)} style={{ border: '1px solid #CBD5E1', borderRadius: 10, background: '#F8FAFC', color: '#0A2540', padding: '8px 14px', fontWeight: 800, cursor: 'pointer' }}>✉ Email History</button>
+                </div>
                 {sub.status === 'approved' && sub.resulting_event_id && (
                   <div style={{ marginTop: 12 }}>
                     <Link href={`/admin/events/${sub.resulting_event_id}`} style={{ color: '#0F766E', fontWeight: 800, textDecoration: 'none', fontSize: 14 }}>
@@ -188,6 +238,56 @@ export default function EventSubmissionsPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {historyFor && (
+        <div role="dialog" aria-modal="true" aria-label="Event email history" onClick={() => setHistoryFor(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#FFF', borderRadius: 18, maxWidth: 760, width: '100%', maxHeight: '85vh', overflowY: 'auto', padding: 24 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <div><h2 style={{ margin: 0 }}>Email History</h2><p style={{ color: '#64748B' }}>{historyFor.event_title} · {historyFor.submission_ref}</p></div>
+              <button onClick={() => setHistoryFor(null)} aria-label="Close email history">✕</button>
+            </div>
+            {historyLoading ? <p>Loading email history…</p> : historyError ? <p role="alert" style={{ color: '#B91C1C' }}>{historyError}</p> :
+              history.length === 0 ? <p>No recorded emails yet. Earlier emails may predate this feature.</p> :
+              <div style={{ display: 'grid', gap: 12 }}>
+                {history.map((entry) => (
+                  <div key={entry.id} style={{ border: '1px solid #E2E8F0', padding: 14, borderRadius: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      <strong>{entry.subject || entry.kind.replaceAll('_', ' ')}</strong>
+                      <span style={{ color: entry.status === 'sent' ? '#166534' : '#B91C1C', fontWeight: 800 }}>{entry.status === 'sent' ? 'Sent' : 'Failed'}</span>
+                    </div>
+                    <div style={{ color: '#475569', fontSize: 13, marginTop: 6 }}>
+                      <div>To: {entry.to}</div>
+                      <div>Type: {entry.kind.replaceAll('_', ' ')} · {entry.sent_at ? formatWhen(entry.sent_at) : 'Date unavailable'}</div>
+                      <div>Triggered by: {entry.triggered_by || 'Unknown'}{entry.resend_of ? ' · Resent email' : ''}</div>
+                      {entry.error && <div style={{ color: '#B91C1C' }}>Error: {entry.error}</div>}
+                    </div>
+                    <button onClick={() => resend(entry)} disabled={!!busyId}
+                      style={{ marginTop: 10, padding: '8px 12px', borderRadius: 8, border: '1px solid #0F766E', background: '#F0FDFA', color: '#0F766E', fontWeight: 800, cursor: 'pointer' }}>
+                      {busyId === entry.id ? 'Sending…' : 'Resend Email'}
+                    </button>
+                  </div>
+                ))}
+              </div>}
+          </div>
+        </div>
+      )}
+
+      {changesFor && (
+        <div role="dialog" aria-modal="true" aria-label="Request event changes" onClick={() => !busyId && setChangesFor(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, zIndex: 100 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#FFF', borderRadius: 18, maxWidth: 520, width: '100%', padding: 24 }}>
+            <h2>Request changes</h2><p>{changesFor.event_title}</p>
+            <label htmlFor="event-changes-note" style={{ fontWeight: 800 }}>What does the organiser need to change?</label>
+            <textarea id="event-changes-note" value={changesNote} onChange={(e) => setChangesNote(e.target.value)} rows={4} maxLength={1000}
+              style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: 12, marginTop: 8, borderRadius: 8 }} />
+            <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+              <button onClick={() => setChangesFor(null)} disabled={!!busyId}>Cancel</button>
+              <button onClick={requestChanges} disabled={!!busyId || !changesNote.trim()}>{busyId ? 'Sending…' : 'Request changes & email'}</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -234,6 +334,7 @@ function StatusPill({ status }: { status: string }) {
     pending: { bg: '#FEF3C7', fg: '#92400E', label: 'Pending' },
     approved: { bg: '#DCFCE7', fg: '#166534', label: 'Approved' },
     rejected: { bg: '#FEE2E2', fg: '#991B1B', label: 'Rejected' },
+    changes_requested: { bg: '#DBEAFE', fg: '#1D4ED8', label: 'Changes requested' },
   };
   const m = map[status] || map.pending;
   return <span style={{ padding: '2px 10px', borderRadius: 999, fontSize: 10, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', background: m.bg, color: m.fg }}>{m.label}</span>;
