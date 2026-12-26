@@ -14,7 +14,7 @@ const CTA_OPTIONS: Array<{ value: CtaChoice; label: string; help: string }> = [
   { value: 'none', label: 'No button', help: 'Send the reply without a call-to-action button.' },
   { value: 'visit', label: 'Visit FriendPlace', help: 'Links to friendplace.com.au.' },
   { value: 'register', label: 'Register your interest', help: 'Links to the FriendPlace registration page.' },
-  { value: 'get_app', label: 'Get the app', help: 'Links to the FriendPlace app/download section.' },
+  { value: 'get_app', label: 'Get the app', help: 'Links directly to the FriendPlace download section (Apple and Android).' },
   { value: 'custom', label: 'Custom button', help: 'Choose your own button label and web address.' },
 ];
 
