@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { mcgsApi, type Case, type Signal, type SignalStatus } from '@/lib/mcgs-api';
+import { ActionPreview, type ActionPreviewPayload } from '@/components/mcgs/ActionPreview';
+import { draftTicketReply } from '@/lib/ticket-drafting';
 import { inboxApi, type InboxMessage } from '@/lib/inbox-api';
 
 type DetailedCase = Case & { signals: Signal[] };
@@ -85,6 +87,9 @@ export default function SupportTicketPage({ params }: { params: { id: string } }
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [draftPreview, setDraftPreview] = useState<ActionPreviewPayload | null>(null);
 
   const reload = useCallback(async () => {
     if (!id) return;
@@ -114,7 +119,19 @@ export default function SupportTicketPage({ params }: { params: { id: string } }
     }
   }, [id]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { setDraftPreview(null); setDraftError(null); void reload(); }, [reload]);
+
+  async function prepareDraft() {
+    if (!caseData || drafting) return;
+    setDrafting(true);
+    setDraftError(null);
+    setDraftPreview(null);
+    try {
+      setDraftPreview(await draftTicketReply(caseData));
+    } catch (error) {
+      setDraftError((error as Error).message || 'George could not draft this reply.');
+    } finally { setDrafting(false); }
+  }
 
   const ref = useMemo(() => caseData ? ticketReference(caseData) : null, [caseData]);
   const sender = useMemo(() => caseData ? senderDetails(caseData) : null, [caseData]);
@@ -223,6 +240,14 @@ export default function SupportTicketPage({ params }: { params: { id: string } }
 
             <section style={panel}>
               <h3 style={{ marginTop: 0, color: '#0A2540' }}>Support email & reply</h3>
+              <button type="button" onClick={() => void prepareDraft()} disabled={drafting || sending || updating}
+                style={{ ...button, opacity: drafting ? 0.6 : 1 }}>
+                {drafting ? 'George is drafting…' : '🦋 Draft response with George'}
+              </button>
+              <p style={{ fontSize: 13, color: '#64748B' }}>George reads this ticket and prepares an editable reply. Review it before choosing Send reply.</p>
+              {draftError && <p role="alert" style={{ color: '#991B1B' }}>{draftError}</p>}
+              {draftPreview && <ActionPreview key={draftPreview.target.id + (draftPreview.generated_at || '')}
+                preview={draftPreview} onResolved={() => { void reload(); }} />}
               {mailError && <p role="status" style={{ color: '#92400E' }}>{mailError}</p>}
               {!ref && <p>This ticket has no unique email reference. Open the Inbox to locate its notification manually.</p>}
               {ref && matchingEmails.length === 0 && <p>No support email with reference {ref} was found in the latest Inbox records. The ticket itself is still shown above.</p>}
