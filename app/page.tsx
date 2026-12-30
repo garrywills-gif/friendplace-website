@@ -116,6 +116,8 @@ export default async function HomePage() {
               <h1 className="hero-h1" style={{ color: '#FFFFFF', marginBottom: 32, lineHeight: 1.05 }}>
                 Find your <span style={{ color: '#5EEAD4' }}>people</span>.
               </h1>
+              <p style={{ color: '#5EEAD4', fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: 800, lineHeight: 1.3, margin: '0 0 8px' }}>Where friendships begin.</p>
+              <p style={{ color: '#FFFFFF', fontSize: 17, fontStyle: 'italic', margin: '0 0 24px' }}>Because you belong too.</p>
               <p className="hero-short" style={{ fontSize: 22, color: '#FFFFFF', lineHeight: 1.5, marginBottom: 24, maxWidth: 560, fontWeight: 600 }}>
                 Make new friends as an adult.<br />
                 Meet local people, join groups and enjoy events.
