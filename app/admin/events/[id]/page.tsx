@@ -151,7 +151,7 @@ export default function EventEditorPage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="cms-btn-ghost" style={s.ghostBtn} onClick={() => setPreviewOpen(true)}>👁️ Preview</button>
+          <button type="button" className="cms-btn-ghost" style={s.ghostBtn} onClick={() => setPreviewOpen(true)}>👁️ Preview on App</button>
           <button type="button" className="cms-btn-ghost" style={{ ...s.ghostBtn, opacity: saving ? 0.65 : 1 }} disabled={saving} onClick={() => save()}>
             {saving ? 'Saving…' : dirty ? 'Save draft' : 'Saved ✓'}
           </button>
@@ -579,21 +579,23 @@ function EventPreviewModal({ event, onClose }: { event: EventRow; onClose: () =>
   const cover = event.cover_image_url ? (event.cover_image_url.startsWith('http') ? event.cover_image_url : `${BASE}${event.cover_image_url}`) : null;
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(10,37,64,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: 24, overflow: 'auto' }}>
-      <div onClick={e => e.stopPropagation()} style={{ maxWidth: 760, width: '100%', maxHeight: '90vh', overflow: 'auto' }}>
+      <div onClick={e => e.stopPropagation()} style={{ maxWidth: 420, width: '100%', maxHeight: '90vh', overflow: 'auto' }}>
         <div style={{ background: 'rgba(255,255,255,0.94)', padding: '10px 16px', borderRadius: 12, marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#0A2540' }}>
-          <span>👁️ Preview — how visitors will see this</span>
+          <span>App-style preview · not published</span>
           <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#0A2540', fontSize: 20, cursor: 'pointer' }}>✕</button>
         </div>
-        <article style={{ background: '#FFFFFF', borderRadius: 20, overflow: 'hidden', border: '1px solid #E2E8F0', fontFamily: 'Public Sans, system-ui, sans-serif' }}>
+        <article style={{ background: '#FFFFFF', borderRadius: 24, overflow: 'hidden', border: '1px solid #E2E8F0', fontFamily: 'Public Sans, system-ui, sans-serif' }}>
           {cover && (
              
             <img src={cover} alt={event.title} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', display: 'block' }} />
           )}
-          <div style={{ padding: 28 }}>
+          <div style={{ padding: 18, overflowWrap: 'anywhere' }}>
             <h1 style={{ fontSize: 28, fontWeight: 900, color: '#0A2540', margin: 0, letterSpacing: '-0.01em' }}>{event.title || 'Untitled event'}</h1>
             <div style={{ marginTop: 10, color: '#475569', fontSize: 15 }}>
               📅 {formatEventPreview(event.starts_at, event.timezone)}
-              {event.venue_name && <> · 📍 {event.venue_name}</>}
+              {event.ends_at && <div>Ends: {formatEventPreview(event.ends_at, event.timezone)}</div>}
+              {event.venue_name && <div>📍 {event.venue_name}</div>}
+              {event.venue_address && <div>{event.venue_address}</div>}
               {event.is_online && <> · 💻 Online</>}
               &nbsp;·&nbsp;{event.cost_display}
             </div>
