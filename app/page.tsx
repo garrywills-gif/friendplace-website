@@ -103,10 +103,7 @@ export default async function HomePage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 48, alignItems: 'center' }} className="hero-grid">
             <div className="hero-copy">
               
-              <h1 className="hero-h1" style={{ color: '#FFFFFF', marginBottom: 16, lineHeight: 1.15, fontSize: 'clamp(30px, 4vw, 48px)' }}>
-                Find your <span style={{ color: '#5EEAD4' }}>people</span>.
-              </h1>
-              <p className="hero-script">Where friendships begin.</p>
+              <h1 className="hero-script">Where friendships begin.</h1>
               <p className="hero-belong" style={{ color: '#FFFFFF', fontSize: 20, fontStyle: 'italic', margin: '0 0 24px' }}>Because you belong too.</p>
               <p className="hero-short" style={{ fontSize: 22, color: '#FFFFFF', lineHeight: 1.5, marginBottom: 24, maxWidth: 560, fontWeight: 600 }}>
                 Make new friends as an adult.<br />
