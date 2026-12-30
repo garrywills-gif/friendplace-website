@@ -19,7 +19,7 @@ export default function BrandMasthead() {
           display: 'flex',
           alignItems: 'center',
           gap: 20,
-          minHeight: 80,
+          minHeight: 100,
           paddingTop: 12,
           paddingBottom: 12,
         }}
@@ -43,13 +43,13 @@ export default function BrandMasthead() {
             width={brandAssets.butterfly.width}
             height={brandAssets.butterfly.height}
             className="masthead-butterfly"
-            style={{ width: 44, height: 'auto', display: 'block', flexShrink: 0 }}
+            style={{ width: 68, height: 'auto', display: 'block', flexShrink: 0 }}
           />
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
             <span
               className="masthead-wordmark"
               style={{
-                fontSize: 26,
+                fontSize: 42,
                 fontWeight: 900,
                 color: '#FFFFFF',
                 letterSpacing: '-0.02em',
@@ -113,8 +113,8 @@ export default function BrandMasthead() {
           .masthead-contact { display: none !important; }
         }
         @media (max-width: 520px) {
-          .masthead-wordmark { font-size: 24px !important; }
-          .masthead-butterfly { width: 40px !important; }
+          .masthead-wordmark { font-size: 30px !important; }
+          .masthead-butterfly { width: 52px !important; }
         }
         .masthead-brand:hover .masthead-wordmark {
           text-shadow: 0 0 12px rgba(94,234,212,0.35);
