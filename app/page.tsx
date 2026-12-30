@@ -102,22 +102,12 @@ export default async function HomePage() {
         <div className="container" style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 48, alignItems: 'center' }} className="hero-grid">
             <div className="hero-copy">
-              <div className="hero-founding-pill" style={{
-                display: 'inline-flex', alignItems: 'center', gap: 8,
-                padding: '6px 14px', borderRadius: 999,
-                background: 'rgba(94,234,212,0.15)', border: '1px solid rgba(94,234,212,0.35)',
-                color: '#5EEAD4', fontSize: 13, fontWeight: 700, marginBottom: 32,
-              }}>
-                <span style={{ display: 'inline-flex', width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
-                  <GeorgeButterflyMark size={18} />
-                </span>
-                FriendPlace is now available in Australia
-              </div>
+              
               <h1 className="hero-h1" style={{ color: '#FFFFFF', marginBottom: 16, lineHeight: 1.15, fontSize: 'clamp(30px, 4vw, 48px)' }}>
                 Find your <span style={{ color: '#5EEAD4' }}>people</span>.
               </h1>
               <p className="hero-script">Where friendships begin.</p>
-              <p className="hero-belong" style={{ color: '#FFFFFF', fontSize: 17, fontStyle: 'italic', margin: '0 0 24px' }}>Because you belong too.</p>
+              <p className="hero-belong" style={{ color: '#FFFFFF', fontSize: 20, fontStyle: 'italic', margin: '0 0 24px' }}>Because you belong too.</p>
               <p className="hero-short" style={{ fontSize: 22, color: '#FFFFFF', lineHeight: 1.5, marginBottom: 24, maxWidth: 560, fontWeight: 600 }}>
                 Make new friends as an adult.<br />
                 Meet local people, join groups and enjoy events.
@@ -125,6 +115,17 @@ export default async function HomePage() {
               <p className="hero-long" style={{ fontSize: 18, color: '#CBD5E1', lineHeight: 1.65, marginBottom: 40, maxWidth: 560 }}>
                 Finding new friends starts with a hello. FriendPlace is an Australian friendship app helping adults make friends near them, meet new people and enjoy real conversations — with friendship at the heart of it.
               </p>
+              <div className="hero-founding-pill" style={{
+                display: 'inline-flex', alignSelf: 'flex-start', alignItems: 'center', gap: 8,
+                padding: '6px 14px', borderRadius: 999,
+                background: 'rgba(94,234,212,0.15)', border: '1px solid rgba(94,234,212,0.35)',
+                color: '#5EEAD4', fontSize: 13, fontWeight: 700, marginBottom: 16,
+              }}>
+                <span style={{ display: 'inline-flex', width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+                  <GeorgeButterflyMark size={18} />
+                </span>
+                FriendPlace is now available in Australia
+              </div>
               <div className="hero-cta-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                 <Link href="#download" className="btn btn-primary hero-register-cta" aria-label="Download FriendPlace for iPhone or Android">
                   Download the App →
@@ -184,7 +185,7 @@ export default async function HomePage() {
           .hero-script {
             color: #5EEAD4;
             font-family: "Segoe Script", "Apple Chancery", "Brush Script MT", cursive;
-            font-size: clamp(32px, 4.5vw, 52px);
+            font-size: clamp(30px, 4vw, 44px);
             font-weight: 500;
             line-height: 1.35;
             margin: 0 0 8px;
@@ -249,14 +250,14 @@ export default async function HomePage() {
               display: flex;
               flex-direction: column;
             }
-            .hero-founding-pill  { order: 1; margin-bottom: 14px !important; font-size: 12px !important; padding: 5px 12px !important; }
+            .hero-founding-pill  { order: 6; margin-bottom: 14px !important; font-size: 12px !important; padding: 5px 12px !important; }
             .hero-h1             { order: 2; margin-bottom: 12px !important; font-size: 30px !important; }
             .hero-script, .hero-belong { order: 2; }
             .hero-short          { order: 3; margin-bottom: 16px !important; font-size: 18px !important; }
             .hero-copy .hero-invitation { order: 4; margin-top: 4px !important; margin-bottom: 20px !important; }
             .hero-copy .hero-invitation-pill { padding: 13px 22px !important; font-size: 15px !important; }
             .hero-long           { order: 5; margin-bottom: 24px !important; font-size: 16px !important; }
-            .hero-cta-row        { order: 6; }
+            .hero-cta-row        { order: 7; }
             .hero-butterfly-wrap { display: none !important; } /* Big brand butterfly duplicates the site-header butterfly on mobile; hide to reclaim ~260px of prime above-the-fold real estate. */
           }
 
