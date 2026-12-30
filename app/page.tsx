@@ -90,7 +90,7 @@ export default async function HomePage() {
       <section style={{
         position: 'relative', overflow: 'hidden',
         background: 'linear-gradient(180deg, #0A2540 0%, #12365B 100%)',
-        color: '#FFFFFF', paddingTop: 96, paddingBottom: 120,
+        color: '#FFFFFF', paddingTop: 56, paddingBottom: 80,
       }} className="fp-hero">
         {/* soft teal glow behind the butterfly */}
         <div aria-hidden style={{
@@ -113,11 +113,11 @@ export default async function HomePage() {
                 </span>
                 FriendPlace is now available in Australia
               </div>
-              <h1 className="hero-h1" style={{ color: '#FFFFFF', marginBottom: 32, lineHeight: 1.05 }}>
+              <h1 className="hero-h1" style={{ color: '#FFFFFF', marginBottom: 16, lineHeight: 1.15, fontSize: 'clamp(30px, 4vw, 48px)' }}>
                 Find your <span style={{ color: '#5EEAD4' }}>people</span>.
               </h1>
-              <p style={{ color: '#5EEAD4', fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: 800, lineHeight: 1.3, margin: '0 0 8px' }}>Where friendships begin.</p>
-              <p style={{ color: '#FFFFFF', fontSize: 17, fontStyle: 'italic', margin: '0 0 24px' }}>Because you belong too.</p>
+              <p className="hero-script">Where friendships begin.</p>
+              <p className="hero-belong" style={{ color: '#FFFFFF', fontSize: 17, fontStyle: 'italic', margin: '0 0 24px' }}>Because you belong too.</p>
               <p className="hero-short" style={{ fontSize: 22, color: '#FFFFFF', lineHeight: 1.5, marginBottom: 24, maxWidth: 560, fontWeight: 600 }}>
                 Make new friends as an adult.<br />
                 Meet local people, join groups and enjoy events.
@@ -181,7 +181,23 @@ export default async function HomePage() {
         </div>
 
         <style>{`
-                   .hero-register-cta {
+          .hero-script {
+            color: #5EEAD4;
+            font-family: "Segoe Script", "Apple Chancery", "Brush Script MT", cursive;
+            font-size: clamp(32px, 4.5vw, 52px);
+            font-weight: 500;
+            line-height: 1.35;
+            margin: 0 0 8px;
+            animation: fpScriptReveal 1.5s ease-out 800ms both;
+          }
+          @keyframes fpScriptReveal {
+            from { clip-path: inset(0 100% 0 0); opacity: 0; }
+            to { clip-path: inset(0 0 0 0); opacity: 1; }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .hero-script { animation: none; }
+          }
+          .hero-register-cta {
             background: linear-gradient(180deg, #F97316 0%, #EA580C 100%);
             color: #FFFFFF !important;
             font-size: 17px !important;
@@ -234,7 +250,8 @@ export default async function HomePage() {
               flex-direction: column;
             }
             .hero-founding-pill  { order: 1; margin-bottom: 14px !important; font-size: 12px !important; padding: 5px 12px !important; }
-            .hero-h1             { order: 2; margin-bottom: 12px !important; font-size: 40px !important; }
+            .hero-h1             { order: 2; margin-bottom: 12px !important; font-size: 30px !important; }
+            .hero-script, .hero-belong { order: 2; }
             .hero-short          { order: 3; margin-bottom: 16px !important; font-size: 18px !important; }
             .hero-copy .hero-invitation { order: 4; margin-top: 4px !important; margin-bottom: 20px !important; }
             .hero-copy .hero-invitation-pill { padding: 13px 22px !important; font-size: 15px !important; }
