@@ -9,14 +9,15 @@
  *      and remove peers (with guardrails: you can't delete yourself or
  *      the last remaining admin).
  *
- * All admins are equal (no roles) — locked with Garry on 20 July 2026.
+ * Sensitive moderation evidence is restricted by the backend moderator role.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { AdminShell, adminStyles as a } from '@/components/admin/AdminShell';
 import { cmsApi } from '@/lib/cms-api';
-import { getAdmin, setAdmin as setAdminLocal, setToken } from '@/lib/cms-auth';
+import { API_BASE } from '@/lib/api-base';
+import { getToken, getAdmin, setAdmin as setAdminLocal, setToken } from '@/lib/cms-auth';
 
 type AdminRow = {
   id: string;
@@ -24,6 +25,7 @@ type AdminRow = {
   display_name?: string;
   created_at?: string;
   last_login_at?: string | null;
+  is_moderator?: boolean;
 };
 
 export default function AccountPage() {
@@ -285,6 +287,29 @@ function AdminsSection() {
     }
   };
 
+  const [roleBusy, setRoleBusy] = useState(false);
+  const rolesAvailable = !!rows?.length && rows.every(r => typeof r.is_moderator === 'boolean');
+  const moderatorCount = rows?.filter(r => r.is_moderator).length || 0;
+  const canManageRoles = rolesAvailable && !!rows?.some(r => r.id === me?.id && (r.is_moderator || moderatorCount === 0));
+  async function changeModerator(row: AdminRow) {
+    if (!canManageRoles || roleBusy || (row.is_moderator && moderatorCount <= 1)) return;
+    const next = !row.is_moderator;
+    if (!confirm((next ? 'Grant sensitive evidence access to ' : 'Revoke sensitive evidence access from ') + row.email + '?')) return;
+    setRoleBusy(true);
+    try {
+      const token = getToken();
+      if (!token) throw new Error('Sign in again.');
+      const response = await fetch(API_BASE + '/api/cms/admins/' + encodeURIComponent(row.id) + '/moderator', {
+        method: 'POST', cache: 'no-store', redirect: 'error',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_moderator: next }),
+      });
+      if (!response.ok) throw new Error('Moderator permission could not be changed (' + response.status + ').');
+      setToast({ kind: 'ok', msg: 'Moderator permission updated.' });
+      await load();
+    } catch (err: any) { setToast({ kind: 'err', msg: err.message }); }
+    finally { setRoleBusy(false); }
+  }
   const isSelf = (row: AdminRow) => row.id === me?.id;
 
   return (
@@ -300,7 +325,7 @@ function AdminsSection() {
           + Add admin
         </button>
       </div>
-      <p style={a.helper}>Everyone here has equal access to Mission Control. Removing an admin is instant.</p>
+      <p style={a.helper}>Only authorised moderators can view sensitive report evidence. Removing an admin is instant.</p>
 
       <div style={{ marginTop: 16, borderTop: '1px solid #E2E8F0' }}>
         {loading && <div style={{ padding: '20px 0', color: '#64748B' }}>Loading admins\u2026</div>}
@@ -312,6 +337,7 @@ function AdminsSection() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 15, fontWeight: 800, color: '#0A2540' }}>{row.display_name || 'Admin'}</span>
+                {row.is_moderator && <span style={youBadge}>Moderator</span>}
                 {isSelf(row) && (
                   <span style={youBadge}>You</span>
                 )}
@@ -324,6 +350,7 @@ function AdminsSection() {
                 {row.created_at ? ` \u00b7 Added ${formatRelative(row.created_at)}` : ''}
               </div>
             </div>
+            {canManageRoles && <button type="button" style={a.ghostBtn} disabled={roleBusy || (row.is_moderator && moderatorCount <= 1)} onClick={() => void changeModerator(row)}>{row.is_moderator ? 'Remove moderator' : 'Make moderator'}</button>}
             <button
               type="button"
               onClick={() => removeAdmin(row)}
