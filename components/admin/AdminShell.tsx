@@ -328,12 +328,13 @@ export function AdminShell({ children, title }: { children: ReactNode; title?: s
                             : 0;
                 return (
                   <Fragment key={item.href}>
+                  <div style={item.badgeKey === 'inbox' ? { display: 'flex', alignItems: 'center', position: 'relative' } : undefined}>
                   <Link
                     href={item.href}
                     target={item.external ? '_blank' : undefined}
                     rel={item.external ? 'noopener noreferrer' : undefined}
                     className={`cms-nav-link${active ? ' cms-nav-link-active' : ''}`}
-                    style={navLink}
+                    style={item.badgeKey === 'inbox' ? { ...navLink, flex: 1, minWidth: 0 } : navLink}
                     data-active={active ? '1' : '0'}
                   >
                     <span style={{
@@ -348,7 +349,7 @@ export function AdminShell({ children, title }: { children: ReactNode; title?: s
                         ? <GeorgeButterflyMark size={22} />
                         : item.icon}
                     </span>
-                    <span style={{ flex: 1 }}>{item.label}</span>
+                    <span style={{ flex: 1 }}>{item.label}{item.badgeKey === 'inbox' && <span aria-hidden style={{ display: 'inline-block', width: 30 }} />}</span>
                     {item.external && <span aria-label="opens in a new tab">↗</span>}
                     {item.soon && !active && <span style={soonPill}>Soon</span>}
                     {badgeCount > 0 && (
@@ -362,11 +363,13 @@ export function AdminShell({ children, title }: { children: ReactNode; title?: s
                   </Link>
                   {item.badgeKey === 'inbox' && (
                     <button type="button" disabled={inboxRefreshing} onClick={() => inboxRefreshRef.current?.()}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, width: 'calc(100% - 40px)', margin: '2px 20px 6px', padding: '7px 10px', minHeight: 32, flexShrink: 0, boxSizing: 'border-box', border: '1px solid rgba(94,234,212,0.35)', borderRadius: 7, background: 'transparent', color: '#5EEAD4', fontSize: 12, fontWeight: 700, textAlign: 'left', cursor: inboxRefreshing ? 'wait' : 'pointer' }}
-                      title="Refresh unread email count; automatic refresh every 60 minutes">
-                      <span aria-hidden>↻</span>{inboxRefreshing ? 'Checking email…' : 'Refresh email count'}
+                      aria-label={inboxRefreshing ? 'Refreshing email count' : 'Refresh email count'}
+                      title="Refresh email count"
+                      style={{ position: 'absolute', left: 98, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', color: '#5EEAD4', fontSize: 20, lineHeight: 1, cursor: inboxRefreshing ? 'wait' : 'pointer', opacity: inboxRefreshing ? 0.5 : 1 }}>
+                      <span aria-hidden>↻</span>
                     </button>
                   )}
+                  </div>
                   </Fragment>
                 );
               })}
