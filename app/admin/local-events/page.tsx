@@ -35,6 +35,7 @@ export default function AdminLocalEventsPage() {
   const [stats, setStats] = useState({ total: 0, upcoming: 0, cancelled: 0 });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<LocalEventRow | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -201,11 +202,12 @@ export default function AdminLocalEventsPage() {
       ) : (
         <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
           {rows.map((e) => (
-            <EventRow key={e.id} row={e} busy={busyId === e.id} onToggleHide={() => toggleHide(e)} onDelete={() => remove(e)} />
+            <EventRow key={e.id} row={e} busy={busyId === e.id} onPreview={() => setPreview(e)} onToggleHide={() => toggleHide(e)} onDelete={() => remove(e)} />
           ))}
         </div>
       )}
 
+      {preview && <LocalEventPreview row={preview} onClose={() => setPreview(null)} />}
       {toast && <div style={s.toast}>{toast}</div>}
     </AdminShell>
   );
@@ -215,7 +217,7 @@ export default function AdminLocalEventsPage() {
 // Sub-components
 // ──────────────────────────────────────────────────────────────────────
 
-function EventRow({ row, busy, onToggleHide, onDelete }: { row: LocalEventRow; busy: boolean; onToggleHide: () => void; onDelete: () => void }) {
+function EventRow({ row, busy, onPreview, onToggleHide, onDelete }: { row: LocalEventRow; busy: boolean; onPreview: () => void; onToggleHide: () => void; onDelete: () => void }) {
   const borderColour =
     row.hidden
       ? '#CBD5E1'
@@ -272,6 +274,7 @@ function EventRow({ row, busy, onToggleHide, onDelete }: { row: LocalEventRow; b
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+          <button type="button" onClick={onPreview} className="cms-btn-ghost" style={{ ...s.ghostBtn, padding: '8px 14px', fontSize: 13 }}>👁️ Preview on App</button>
           <button
             type="button"
             onClick={onToggleHide}
@@ -309,6 +312,35 @@ function EventRow({ row, busy, onToggleHide, onDelete }: { row: LocalEventRow; b
           Hidden by <b>{row.hidden_by}</b>{row.hidden_at ? ` · ${fmtPostedDate(row.hidden_at)}` : ''}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function LocalEventPreview({ row, onClose }: { row: LocalEventRow; onClose: () => void }) {
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [onClose]);
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(10,37,64,0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <section role="dialog" aria-modal="true" aria-label="Local event app-style preview" onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 410, maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 24, color: '#0A2540' }}>
+        <div style={{ position: 'sticky', top: 0, background: '#0A2540', color: '#FFFFFF', padding: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <strong>Local Events · App preview</strong>
+          <button autoFocus type="button" onClick={onClose} aria-label="Close preview" style={{ ...s.ghostBtn, padding: '6px 12px' }}>✕</button>
+        </div>
+        <div style={{ padding: 20, overflowWrap: 'anywhere' }}>
+          <p style={{ color: '#64748B', fontSize: 12, marginTop: 0 }}>Read-only approximation · {row.hidden ? 'Hidden from members' : row.status}</p>
+          <div style={{ fontSize: 40 }}>{row.emoji || '📅'}</div>
+          <h2 style={{ fontSize: 24, margin: '12px 0' }}>{row.title || 'Untitled event'}</h2>
+          <p>📅 {formatEventWhen(row) || 'Date not provided'}</p>
+          {row.location && <p>📍 {row.location}{row.locality ? ' · ' + row.locality : ''}</p>}
+          <p style={{ color: '#475569' }}>Hosted by {row.host_name}</p>
+          <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.65 }}>{row.description || 'No description provided'}</p>
+          <p>🙋 {row.rsvps_count} going{row.capacity ? ' · Capacity ' + row.capacity : ''}</p>
+          <p style={{ fontSize: 12, color: '#64748B' }}>Only fields supplied by the moderation API are shown. Preview does not change the event or send notifications.</p>
+        </div>
+      </section>
     </div>
   );
 }
