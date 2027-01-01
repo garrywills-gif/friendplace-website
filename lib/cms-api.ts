@@ -610,7 +610,21 @@ export type EventSponsor = {
   website_url?: string;
 };
 
+export type EventSuburb = { name: string; postcode: string; state: string; lat: number; lng: number };
+export const eventSuburbsApi = {
+  search: async (q: string): Promise<EventSuburb[]> => {
+    const result = await req<EventSuburb[] | { items?: EventSuburb[]; results?: EventSuburb[]; suburbs?: EventSuburb[] }>('GET', '/suburbs/search?q=' + encodeURIComponent(q));
+    return Array.isArray(result) ? result : result.items ?? result.results ?? result.suburbs ?? [];
+  },
+};
+
 export type EventRow = {
+  venue_suburb?: string;
+  venue_postcode?: string;
+  venue_state?: string;
+  visibility?: 'local' | 'national';
+  target_postcode?: string;
+  display_radius_km?: 10 | 25 | 50 | 100;
   id: string;
   slug: string;
   title: string;
