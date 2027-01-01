@@ -32,7 +32,7 @@ function EventsListInner() {
     let cancelled = false;
     (async () => {
       try {
-        const created = await cmsApi.createEvent();
+        const created = await cmsApi.createEvent({ visibility: 'local', display_radius_km: 25 });
         if (!cancelled) router.replace(`/admin/events/${created.id}`);
       } catch (e: any) { setToast(e?.message || 'Create failed'); }
     })();
@@ -55,7 +55,7 @@ function EventsListInner() {
 
   const createNew = async () => {
     setCreating(true);
-    try { const c = await cmsApi.createEvent(); router.push(`/admin/events/${c.id}`); }
+    try { const c = await cmsApi.createEvent({ visibility: 'local', display_radius_km: 25 }); router.push(`/admin/events/${c.id}`); }
     catch (e: any) { setToast(e?.message || 'Failed'); setTimeout(() => setToast(null), 2500); }
     finally { setCreating(false); }
   };
