@@ -7,7 +7,7 @@ import { AdminShell, adminStyles as s } from '@/components/admin/AdminShell';
 import { RichTextEditor } from '@/components/admin/RichTextEditor';
 import { MediaPicker } from '@/components/admin/MediaPicker';
 import { prepareEventCoverImage } from '@/lib/event-cover-media';
-import { cmsApi, type EventRow, type EventSponsor, type EventRsvp } from '@/lib/cms-api';
+import { cmsApi, eventSuburbsApi, type EventSuburb, type EventRow, type EventSponsor, type EventRsvp } from '@/lib/cms-api';
 
 const AU_TZS = [
   'Australia/Sydney', 'Australia/Melbourne', 'Australia/Brisbane',
@@ -67,6 +67,9 @@ export default function EventEditorPage() {
 
   const save = async (extra?: Partial<EventRow>): Promise<EventRow | null> => {
     if (!event) return null;
+    if ((extra?.status ?? event.status) === 'published' && event.visibility === 'local' && !(event.target_postcode || event.venue_postcode)) {
+      flash('Add a venue or target postcode, or choose Display Australia-wide, before publishing', 4000); return null;
+    }
     setSaving(true);
     try {
       const coverImage = await prepareEventCoverImage(event.cover_image_url, event.id);
@@ -75,6 +78,9 @@ export default function EventEditorPage() {
         cover_image_url: coverImage, starts_at: event.starts_at, ends_at: event.ends_at,
         timezone: event.timezone, is_online: event.is_online,
         venue_name: event.venue_name, venue_address: event.venue_address, venue_url: event.venue_url,
+        venue_suburb: event.venue_suburb, venue_postcode: event.venue_postcode,
+        visibility: event.visibility ?? 'national', target_postcode: event.target_postcode,
+        display_radius_km: event.display_radius_km ?? 25,
         meeting_url: event.meeting_url, capacity: event.capacity, rsvp_deadline_at: event.rsvp_deadline_at,
         cost_type: event.cost_type, cost_display: event.cost_display,
         organiser_name: event.organiser_name, organiser_contact: event.organiser_contact,
@@ -95,10 +101,9 @@ export default function EventEditorPage() {
     if (!event) return;
     if (!event.title.trim()) { flash('Add a title before publishing', 2600); return; }
     if (!event.starts_at) { flash('Add a start date/time before publishing', 2600); return; }
-    await save({ status: 'published', hidden: false });
-    flash('Published — visible on the website');
+    if (await save({ status: 'published', hidden: false })) flash('Published — visible on the website and app');
   };
-  const unpublish = async () => { await save({ status: 'draft' }); flash('Moved back to draft'); };
+  const unpublish = async () => { if (await save({ status: 'draft' })) flash('Moved back to draft'); };
 
   const doCancelEvent = async () => {
     if (!event) return;
@@ -253,11 +258,32 @@ export default function EventEditorPage() {
                 <input className="cms-input" style={s.input} value={event.venue_address || ''}
                        onChange={e => update({ venue_address: e.target.value })} placeholder="1 Henderson Pde, Merewether NSW 2291" />
                 <div style={{ height: 12 }} />
+                <SuburbPicker label="Venue suburb / postcode" selected={[event.venue_suburb, event.venue_state, event.venue_postcode].filter(Boolean).join(' ')} onPick={v => update({ venue_suburb: v.name, venue_postcode: v.postcode, venue_state: v.state })} />
+                <div style={{ height: 12 }} />
                 <label style={s.label}>Venue / map URL (optional)</label>
                 <input className="cms-input" style={s.input} value={event.venue_url || ''}
                        onChange={e => update({ venue_url: e.target.value })} placeholder="https://maps.app.goo.gl/…" />
               </>
             )}
+          </div>
+
+          <div style={s.card}>
+            <h2 style={s.cardTitle}>Event Visibility</h2>
+            <p style={s.helper}>Controls promotion in the app. All Upcoming remains nationwide; Near Me uses the venue distance.</p>
+            <label style={{ display: 'block', marginBottom: 10 }}><input type="radio" name="event-visibility" checked={event.visibility === 'local'} onChange={() => update({ visibility: 'local' })} /> Display in selected local area</label>
+            <label style={{ display: 'block', marginBottom: 10 }}><input type="radio" name="event-visibility" checked={(event.visibility ?? 'national') === 'national'} onChange={() => update({ visibility: 'national' })} /> Display Australia-wide</label>
+            {event.visibility === 'local' && <>
+              <SuburbPicker label="Target postcode" selected={event.target_postcode || event.venue_postcode || ''} onPick={v => update({ target_postcode: v.postcode })} />
+              <button type="button" style={s.ghostBtn} onClick={() => update({ target_postcode: '' })}>Use venue postcode</button>
+              <div style={{ height: 12 }} />
+              <label style={s.label}>Display radius</label>
+              <select className="cms-input" style={s.input} value={event.display_radius_km ?? 25} onChange={e => update({ display_radius_km: Number(e.target.value) as 10 | 25 | 50 | 100 })}>
+                {[10,25,50,100].map(km => <option key={km} value={km}>{km} km</option>)}
+              </select>
+              <p style={s.helper}>Promoted within {event.display_radius_km ?? 25} km of {event.target_postcode || event.venue_postcode || 'the selected postcode'}.</p>
+              {!(event.target_postcode || event.venue_postcode) && <p role="alert" style={{ color: '#92400E' }}>Add a postcode before publishing. Drafts can still be saved.</p>}
+            </>}
+            {!event.is_online && !event.venue_postcode && <p style={{ color: '#92400E' }}>No venue postcode selected. This event will not appear in Near Me.</p>}
           </div>
 
           {/* Details (rich text) */}
@@ -511,6 +537,31 @@ export default function EventEditorPage() {
 
 /* ---------- helpers & sub-components ---------- */
 
+function SuburbPicker({ label, selected, onPick }: { label: string; selected: string; onPick: (v: EventSuburb) => void }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<EventSuburb[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setResults([]); setError('');
+    if (query.trim().length < 2) return;
+    const timer = setTimeout(() => {
+      eventSuburbsApi.search(query.trim()).then(rows => { if (active) setResults(rows); }).catch(() => { if (active) setError('Suburb lookup unavailable. Please try again.'); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [query]);
+  return <div>
+    <label style={s.label}>{label}
+      <input className="cms-input" style={s.input} value={query} onChange={e => setQuery(e.target.value)} placeholder={selected || 'Search suburb or postcode'} />
+    </label>
+    {selected && <div style={s.helper}>Selected: {selected}</div>}
+    {error && <p role="alert" style={s.helper}>{error}</p>}
+    {results.length > 0 && <div style={{ maxHeight: 220, overflowY: 'auto', display: 'grid', gap: 4 }}>
+      {results.map((v,i) => <button type="button" key={v.name + v.postcode + i} style={s.ghostBtn} onClick={() => { onPick(v); setQuery(''); setResults([]); }}>{v.name} {v.state} {v.postcode}</button>)}
+    </div>}
+  </div>;
+}
+
 function CoverWell({ url, title }: { url: string; title: string }) {
   const BASE = process.env.NEXT_PUBLIC_API_URL || '';
   const abs = url ? (url.startsWith('http') ? url : `${BASE}${url}`) : '';
@@ -584,6 +635,7 @@ function EventPreviewModal({ event, onClose }: { event: EventRow; onClose: () =>
           <span>App-style preview · not published</span>
           <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#0A2540', fontSize: 20, cursor: 'pointer' }}>✕</button>
         </div>
+        <div style={{ background: '#FFFFFF', padding: 12, borderRadius: 12, marginBottom: 10, fontSize: 13, color: '#475569' }}>Promotion: {event.visibility === 'local' ? (event.display_radius_km ?? 25) + ' km around ' + (event.target_postcode || event.venue_postcode || 'postcode not set') : 'Australia-wide'}</div>
         <article style={{ background: '#FFFFFF', borderRadius: 24, overflow: 'hidden', border: '1px solid #E2E8F0', fontFamily: 'Public Sans, system-ui, sans-serif' }}>
           {cover && (
              
